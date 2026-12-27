@@ -17,6 +17,7 @@ import { useRecorderStore } from "../store/recorderStore";
 import { takeLive, useScheduleStore } from "../store/scheduleStore";
 import { useThemeStore } from "../store/themeStore";
 import { getChapterVerses, getVerses } from "../data/bibleAdapter";
+import type { VoiceCommand } from "../speech/commandGraph";
 import HymnList from "./components/HymnList";
 import HeaderMenu from "./components/HeaderMenu";
 import SchedulePanel from "./components/SchedulePanel";
@@ -143,48 +144,31 @@ export default function ControlApp() {
   const setSplitLongVerses = usePresentationStore((s) => s.setSplitLongVerses);
   const allSongs = [...libraryHymns, ...customSongs];
 
-  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
-  const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
-
-  function handleVoiceProblem(message: string | null) {
-    setVoiceStatus(null);
-    setVoiceProblem(message);
-  }
-
-  function handleVoiceHymn(number: number) {
-    const hymn = allSongs.find((h) => String(h.id) === String(number));
-    if (hymn) {
-      loadHymn(hymn);
-      setVoiceStatus(`Loaded Hymn ${number}`);
-    } else {
-      setVoiceProblem(`No hymn numbered ${number}`);
-    }
-  }
-
-  async function handleVoiceBible(book: string, chapter: number, verse: number | null) {
-    const verses =
-      verse !== null
-        ? await getVerses({ book, chapter, startVerse: verse, endVerse: verse })
-        : await getChapterVerses(book, chapter);
-
-    if (verses.length === 0) {
-      setVoiceProblem(`Couldn't find ${book} ${chapter}${verse !== null ? `:${verse}` : ""}`);
+  /** Voice only offers hymns and scriptures that exist. */
+  async function handleVoiceCommand(command: VoiceCommand) {
+    if (command.type === "hymn") {
+      const hymn = allSongs.find((h) => String(h.id) === String(command.number));
+      if (hymn) loadHymn(hymn);
       return;
     }
-
-    const first = verses[0].verse;
-    const last = verses[verses.length - 1].verse;
-    const bibleItem = buildBibleItem(
-      { book, chapter, startVerse: verse ?? first, endVerse: verse ?? last },
-      verses,
-      displayMode,
-      splitLongVerses
-    );
-    loadItem(bibleItem);
-    setVoiceStatus(
+    const { book, chapter, verse, endVerse } = command;
+    const verses =
       verse !== null
-        ? `Loaded ${book} ${chapter}:${verse}`
-        : `Loaded ${book} ${chapter} (${verses.length} verses)`
+        ? await getVerses({ book, chapter, startVerse: verse, endVerse: endVerse ?? verse })
+        : await getChapterVerses(book, chapter);
+    if (verses.length === 0) return;
+    loadItem(
+      buildBibleItem(
+        {
+          book,
+          chapter,
+          startVerse: verses[0].verse,
+          endVerse: verses[verses.length - 1].verse,
+        },
+        verses,
+        displayMode,
+        splitLongVerses
+      )
     );
   }
 
@@ -199,22 +183,7 @@ export default function ControlApp() {
           </div>
         </div>
         <div className="header-actions">
-          {voiceProblem ? (
-            <span className="voice-heard voice-heard-miss" title={voiceProblem} role="status">
-              {voiceProblem}
-            </span>
-          ) : (
-            voiceStatus && (
-              <span className="voice-heard" role="status">
-                {voiceStatus}
-              </span>
-            )
-          )}
-          <VoiceCommandButton
-            onHymnCommand={handleVoiceHymn}
-            onBibleCommand={handleVoiceBible}
-            onProblem={handleVoiceProblem}
-          />
+          <VoiceCommandButton hymns={allSongs} onCommand={handleVoiceCommand} />
           <RecorderButton onClick={() => setShowRecorder(true)} />
           <span className="header-separator" />
           <HeaderMenu
