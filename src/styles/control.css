@@ -75,8 +75,9 @@ button, input, select, textarea {
   min-width: 0;
 }
 
-/* When space is short the voice status is cut off, not the buttons. */
-.header-actions > .btn {
+/* When space is short the voice status is cut off, not the logo or buttons. */
+.brand-lockup,
+.header-actions .btn {
   flex-shrink: 0;
   white-space: nowrap;
 }
