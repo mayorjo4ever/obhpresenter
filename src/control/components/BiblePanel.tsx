@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import {
   getBooks,
   getChapterCount,
@@ -6,12 +6,28 @@ import {
   getVerses,
   hasBibleData,
   searchVerses,
+  VerseMatch,
 } from "../../data/bibleAdapter";
 import { parseReference } from "../../data/bibleReference";
 import { BibleVerse } from "../../shared/types";
 import { abbreviateBook } from "../../data/bookAbbreviations";
 import { buildBibleItem } from "../../engine/presentationEngine";
 import { usePresentationStore } from "../../store/presentationStore";
+
+const SEARCH_PAGE_SIZE = 50;
+
+/** Verse text with the matched words marked. */
+function highlightText({ verse, highlights }: VerseMatch): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let pos = 0;
+  for (const [start, end] of highlights) {
+    parts.push(verse.text.slice(pos, start));
+    parts.push(<mark key={start}>{verse.text.slice(start, end)}</mark>);
+    pos = end;
+  }
+  parts.push(verse.text.slice(pos));
+  return parts;
+}
 
 export default function BiblePanel() {
   const [ready, setReady] = useState(false);
@@ -27,7 +43,9 @@ export default function BiblePanel() {
   const [refStatus, setRefStatus] = useState<string | null>(null);
 
   const [textQuery, setTextQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<BibleVerse[]>([]);
+  const [searchResults, setSearchResults] = useState<VerseMatch[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLimit, setSearchLimit] = useState(SEARCH_PAGE_SIZE);
   const [searchStatus, setSearchStatus] = useState<
     "idle" | "searching" | "done"
   >("idle");
@@ -122,17 +140,19 @@ export default function BiblePanel() {
 
   useEffect(() => {
     const q = textQuery.trim();
-    if (q.length < 3) {
+    if (q.length < 2) {
       setSearchResults([]);
+      setSearchTotal(0);
       setSearchStatus("idle");
       return;
     }
     setSearchStatus("searching");
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchVerses(q, 30).then((results) => {
+      searchVerses(q, searchLimit).then(({ matches, total }) => {
         if (cancelled) return;
-        setSearchResults(results);
+        setSearchResults(matches);
+        setSearchTotal(total);
         setSearchStatus("done");
       });
     }, 200);
@@ -140,7 +160,7 @@ export default function BiblePanel() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [textQuery]);
+  }, [textQuery, searchLimit]);
 
   async function handleLoad() {
     setError(null);
@@ -211,7 +231,10 @@ export default function BiblePanel() {
           type="text"
           placeholder="e.g. God so loved the world"
           value={textQuery}
-          onChange={(e) => setTextQuery(e.target.value)}
+          onChange={(e) => {
+            setTextQuery(e.target.value);
+            setSearchLimit(SEARCH_PAGE_SIZE);
+          }}
         />
       </label>
 
@@ -223,20 +246,38 @@ export default function BiblePanel() {
           No verses found for &quot;{textQuery.trim()}&quot;
         </p>
       )}
+      {searchStatus === "done" && searchResults.length > 0 && (
+        <p className="bible-ref-status">
+          {searchTotal} {searchTotal === 1 ? "verse" : "verses"} found
+          {searchTotal > searchResults.length &&
+            `, showing the first ${searchResults.length}`}
+        </p>
+      )}
       {searchResults.length > 0 && (
         <div className="bible-search-results">
-          {searchResults.map((v) => (
+          {searchResults.map((match) => {
+            const v = match.verse;
+            return (
+              <button
+                key={`${v.book}-${v.chapter}-${v.verse}`}
+                className="bible-search-result"
+                onClick={() => handleResultClick(v)}
+              >
+                <span className="bible-search-ref">
+                  {abbreviateBook(v.book)} {v.chapter}:{v.verse}
+                </span>
+                <span className="bible-search-snippet">{highlightText(match)}</span>
+              </button>
+            );
+          })}
+          {searchTotal > searchResults.length && (
             <button
-              key={`${v.book}-${v.chapter}-${v.verse}`}
-              className="bible-search-result"
-              onClick={() => handleResultClick(v)}
+              className="btn bible-search-more"
+              onClick={() => setSearchLimit((n) => n + SEARCH_PAGE_SIZE)}
             >
-              <span className="bible-search-ref">
-                {abbreviateBook(v.book)} {v.chapter}:{v.verse}
-              </span>
-              <span className="bible-search-snippet">{v.text}</span>
+              Show more
             </button>
-          ))}
+          )}
         </div>
       )}
 
