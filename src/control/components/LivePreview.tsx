@@ -1,5 +1,6 @@
 import { PresentationItem } from "../../shared/types";
 import { usePresentationStore } from "../../store/presentationStore";
+import { isReadableOnWhite, useThemeStore } from "../../store/themeStore";
 
 interface Props {
   item: PresentationItem | null;
@@ -10,6 +11,10 @@ export default function LivePreview({ item }: Props) {
   const goTo = usePresentationStore((s) => s.goTo);
   const fontFamily = usePresentationStore((s) => s.fontFamily);
   const fontColor = usePresentationStore((s) => s.fontColor);
+  const theme = useThemeStore((s) => s.theme);
+  // Pale projector colours (white is the default) would vanish on the white
+  // cards, so those fall back to the theme's own dark text in this preview.
+  const lineColor = theme === "light" && !isReadableOnWhite(fontColor) ? undefined : fontColor;
 
   if (!item) {
     return (
@@ -52,7 +57,7 @@ export default function LivePreview({ item }: Props) {
           >
             <span className="slide-label">{slide.label}</span>
             {slide.lines.map((line, li) => (
-              <span className="slide-line" style={{ fontFamily, color: fontColor }} key={li}>
+              <span className="slide-line" style={{ fontFamily, color: lineColor }} key={li}>
                 {line}
               </span>
             ))}
