@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { FiMic } from "react-icons/fi";
 import { parseVoiceCommand } from "../../data/voiceCommand";
 
 interface Props {
@@ -62,7 +63,8 @@ export default function VoiceCommandButton({ onHymnCommand, onBibleCommand }: Pr
       onClick={listening ? stop : start}
       title='Say "hymn 42" or "John 3 16"'
     >
-      {listening ? "● Listening…" : "🎤 Voice"}
+      <FiMic aria-hidden="true" />
+      {listening ? "Listening…" : "Voice"}
     </button>
   );
 }

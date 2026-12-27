@@ -1,10 +1,26 @@
 import { useEffect, useState } from "react";
+import {
+  FiCast,
+  FiClock,
+  FiDroplet,
+  FiImage,
+  FiInfo,
+  FiMenu,
+  FiMonitor,
+  FiMoon,
+  FiSun,
+  FiType,
+} from "react-icons/fi";
 import { Hymn } from "../shared/types";
 import { usePresentationStore } from "../store/presentationStore";
 import { useRecorderStore } from "../store/recorderStore";
+import { takeLive, useScheduleStore } from "../store/scheduleStore";
+import { useThemeStore } from "../store/themeStore";
 import { getChapterVerses, getVerses } from "../data/bibleAdapter";
 import HymnList from "./components/HymnList";
-import LivePreview from "./components/LivePreview";
+import HeaderMenu from "./components/HeaderMenu";
+import SchedulePanel from "./components/SchedulePanel";
+import SlidePane from "./components/SlidePane";
 import FooterToolbar from "./components/FooterToolbar";
 import AddSongModal from "./components/AddSongModal";
 import BiblePanel from "./components/BiblePanel";
@@ -17,7 +33,6 @@ import AboutModal from "./components/AboutModal";
 import DisplayModal from "./components/DisplayModal";
 import RecorderButton from "./components/RecorderButton";
 import RecorderModal from "./components/RecorderModal";
-import ThemeButton from "./components/ThemeButton";
 import VoiceCommandButton from "./components/VoiceCommandButton";
 import hymnsData from "../data/hymns.json";
 import iconUrl from "../../assets/icon.png";
@@ -43,7 +58,8 @@ export default function ControlApp() {
   const [activeTab, setActiveTab] = useState<SidebarTab>("hymns");
   const loadHymn = usePresentationStore((s) => s.loadHymn);
   const loadItem = usePresentationStore((s) => s.loadItem);
-  const item = usePresentationStore((s) => s.item);
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
   useEffect(() => {
     window.obh?.listCustomSongs().then((songs) => setCustomSongs(songs ?? []));
@@ -73,6 +89,7 @@ export default function ControlApp() {
 
   useEffect(() => {
     void useRecorderStore.getState().restoreUnsaved();
+    void useScheduleStore.getState().restore();
   }, []);
 
   useEffect(() => {
@@ -80,8 +97,10 @@ export default function ControlApp() {
     // way EasyWorship/ProPresenter operators expect, regardless of which
     // panel has focus (as long as they're not typing in a text field).
     function onKey(e: KeyboardEvent) {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const target = e.target as HTMLElement;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      // Keys pressed in an open window or menu are not meant for the slides.
+      if (document.querySelector(".modal-overlay, .header-menu-list")) return;
 
       const { next, previous, toggleBlank } = usePresentationStore.getState();
       if (e.key === "ArrowRight" || e.key === " ") {
@@ -92,6 +111,12 @@ export default function ControlApp() {
         previous();
       } else if (e.key === "b" || e.key === "B") {
         toggleBlank();
+      } else if (e.key === "Enter" && !e.repeat) {
+        // On an ordinary button Enter presses that button. In the lists the
+        // focus is just left over from the click that chose the item.
+        if (target.closest("button") && !target.closest("[data-loads-preview]")) return;
+        e.preventDefault();
+        takeLive();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -174,23 +199,52 @@ export default function ControlApp() {
             onBibleCommand={handleVoiceBible}
           />
           <RecorderButton onClick={() => setShowRecorder(true)} />
-          <button className="btn" onClick={() => setShowBackground(true)}>
-            Background
-          </button>
-          <button className="btn" onClick={() => setShowFont(true)}>
-            Font
-          </button>
-          <button className="btn" onClick={() => setShowDisplays(true)}>
-            Displays
-          </button>
-          <button className="btn" onClick={() => setShowHistory(true)}>
-            History
-          </button>
-          <ThemeButton />
-          <button className="btn" onClick={() => setShowAbout(true)}>
-            About
-          </button>
-          <button className="btn btn-primary" onClick={handleOpenProjector}>
+          <span className="header-separator" />
+          <HeaderMenu
+            label="Appearance"
+            icon={<FiDroplet aria-hidden="true" />}
+            items={[
+              {
+                label: "Slide background",
+                icon: <FiImage aria-hidden="true" />,
+                onSelect: () => setShowBackground(true),
+              },
+              {
+                label: "Slide font and colour",
+                icon: <FiType aria-hidden="true" />,
+                onSelect: () => setShowFont(true),
+              },
+              {
+                label: theme === "light" ? "Dark mode" : "White mode",
+                icon:
+                  theme === "light" ? <FiMoon aria-hidden="true" /> : <FiSun aria-hidden="true" />,
+                onSelect: toggleTheme,
+              },
+            ]}
+          />
+          <HeaderMenu
+            label="Menu"
+            icon={<FiMenu aria-hidden="true" />}
+            items={[
+              {
+                label: "Displays and wireless",
+                icon: <FiCast aria-hidden="true" />,
+                onSelect: () => setShowDisplays(true),
+              },
+              {
+                label: "Service history",
+                icon: <FiClock aria-hidden="true" />,
+                onSelect: () => setShowHistory(true),
+              },
+              {
+                label: "About",
+                icon: <FiInfo aria-hidden="true" />,
+                onSelect: () => setShowAbout(true),
+              },
+            ]}
+          />
+          <button className="btn btn-primary btn-icon" onClick={handleOpenProjector}>
+            <FiMonitor aria-hidden="true" />
             {projectorOpen ? "Projector Open" : "Open Projector"}
           </button>
         </div>
@@ -254,8 +308,11 @@ export default function ControlApp() {
           )}
         </aside>
 
+        <SchedulePanel />
+
         <main className="control-main">
-          <LivePreview item={item} />
+          <SlidePane mode="preview" />
+          <SlidePane mode="live" />
         </main>
       </div>
 

@@ -53,6 +53,14 @@ export interface Slide {
 
 export type DisplayMode = "verse" | "line";
 
+/** The original content a PresentationItem was built from. The service
+ * schedule stores these, so an item can be rebuilt at any later time. */
+export type ContentSource =
+  | { type: "hymn"; hymn: Hymn }
+  | { type: "bible"; reference: BibleReference; verses: BibleVerse[] }
+  | { type: "media"; media: MediaItem; loop: boolean }
+  | { type: "note"; note: NoteItem };
+
 export interface PresentationItem {
   id: string;
   type: "hymn" | "bible" | "media" | "note";
@@ -62,6 +70,28 @@ export interface PresentationItem {
    * (cursor, prev/next, live preview thumbnails) still works unchanged
    * because a media item always carries exactly one synthetic slide. */
   media?: MediaRef;
+  /** Control window only — never sent to the projector. */
+  source?: ContentSource;
+  /** Set when the item was opened from the service schedule. */
+  scheduleEntryId?: string;
+}
+
+// ---------- Service schedule (the order of service) ----------
+
+export interface ScheduleEntry {
+  id: string;
+  source: ContentSource;
+  /** The image/video is no longer in the media library, or was moved. */
+  missing?: boolean;
+}
+
+/** Contents of a saved service file, and of the automatic draft. */
+export interface ScheduleFile {
+  entries: ScheduleEntry[];
+  /** Draft only: which file it belongs to, and whether it has changes
+   * that file doesn't have yet. */
+  filePath?: string | null;
+  dirty?: boolean;
 }
 
 export interface MediaRef {
@@ -198,6 +228,10 @@ export const IPC = {
   LOG_APPEND: "log:append",
   LOG_EXPORT: "log:export",
   LOG_CLEAR: "log:clear",
+  SCHEDULE_DRAFT_LOAD: "schedule:draft-load",
+  SCHEDULE_DRAFT_STORE: "schedule:draft-store",
+  SCHEDULE_OPEN: "schedule:open",
+  SCHEDULE_SAVE: "schedule:save",
   RECORDING_START: "recording:start",
   RECORDING_APPEND: "recording:append",
   RECORDING_FINISH: "recording:finish",
@@ -331,6 +365,15 @@ export interface ObhBridge {
   appendLog: (entry: { type: LogEntry["type"]; title: string }) => void;
   exportLog: () => Promise<{ saved: boolean; filePath: string | null }>;
   clearLog: () => Promise<LogEntry[]>;
+
+  /** Service schedule. The draft is written on every change, so the order of
+   * service survives a crash or restart; open/save use files the operator
+   * chooses. All of these carry ScheduleFile as JSON text. */
+  loadScheduleDraft: () => Promise<string | null>;
+  storeScheduleDraft: (content: string) => void;
+  openSchedule: () => Promise<{ filePath: string; content: string } | null>;
+  /** With no filePath, asks where to save. Resolves to null if cancelled. */
+  saveSchedule: (content: string, filePath: string | null) => Promise<string | null>;
 
   /** Sound recorder. MP3 data is written to a draft file as it is encoded,
    * so an unsaved recording survives a crash or an accidental close. */

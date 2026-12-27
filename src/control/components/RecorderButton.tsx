@@ -1,3 +1,4 @@
+import { FiDisc } from "react-icons/fi";
 import { formatDuration, useRecorderStore } from "../../store/recorderStore";
 
 interface Props {
@@ -22,10 +23,11 @@ export default function RecorderButton({ onClick }: Props) {
 
   return (
     <button
-      className={status === "recording" ? "btn btn-record recording" : "btn btn-record"}
+      className={status === "recording" ? "btn btn-icon btn-record recording" : "btn btn-icon btn-record"}
       onClick={onClick}
       title="Sound recorder"
     >
+      {(status === "idle" || status === "stopped") && <FiDisc aria-hidden="true" />}
       {label}
     </button>
   );

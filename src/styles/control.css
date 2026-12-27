@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   /* Palette pulled directly from the app icon: deep navy sky, gold leaf,
      ivory manuscript page. Gold is spent deliberately — active states and
      one primary action — everything else stays quiet navy/slate so the
@@ -23,6 +24,7 @@
 /* White look. Same variable names as above, so --navy-* are the surfaces
    (950 = page, 700 = selected) and --ivory is the main text colour. */
 :root[data-theme="light"] {
+  color-scheme: light;
   --navy-950: #ffffff;
   --navy-900: #f8f9fb;
   --navy-800: #edf0f5;
@@ -76,6 +78,72 @@ button, input, select, textarea {
 }
 
 /* When space is short the voice status is cut off, not the logo or buttons. */
+.header-separator {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.header-menu {
+  position: relative;
+}
+
+.header-menu .btn.open {
+  border-color: var(--gold);
+}
+
+.header-menu-chevron {
+  color: var(--text-dim);
+}
+
+.header-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 210px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--navy-900);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.header-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ivory);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.header-menu-list button:hover,
+.header-menu-list button:focus-visible {
+  outline: none;
+  background: var(--navy-800);
+}
+
+.header-menu-list svg {
+  color: var(--gold-text);
+}
+
 .brand-lockup,
 .header-actions .btn {
   flex-shrink: 0;
@@ -146,7 +214,7 @@ button, input, select, textarea {
 .control-body {
   flex: 1;
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 300px 260px 1fr;
   min-height: 0;
 }
 
@@ -218,29 +286,322 @@ button, input, select, textarea {
 }
 
 .control-main {
+  min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
-.live-preview.empty {
+/* ---------- Preview and live panes ---------- */
+
+.slide-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.slide-pane--live {
+  border-left: 1px solid var(--border);
+}
+
+.slide-pane-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.slide-pane--live.has-item .slide-pane-header {
+  box-shadow: inset 0 2px 0 var(--live);
+}
+
+.slide-pane-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slide-pane-header .btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.slide-pane-tag {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
+}
+
+.slide-pane--live.has-item .slide-pane-tag {
+  background: var(--live);
+  color: white;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.slide-pane-blank {
+  font-size: 12px;
+  color: var(--gold-text-bright);
+  white-space: nowrap;
+}
+
+.slide-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.slide-pane-empty {
+  margin: 0;
+  padding: 40px 12px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.slide-pane--live .slide-thumb.active {
+  border-color: var(--live);
+  box-shadow: 0 0 0 1px var(--live);
+}
+
+/* ---------- Service schedule ---------- */
+
+.schedule-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--navy-900);
+}
+
+.schedule-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.schedule-heading h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.schedule-file {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.schedule-actions button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--navy-800);
+  color: var(--ivory);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.schedule-actions button:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+.schedule-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.schedule-empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.schedule-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.schedule-row {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.schedule-row:hover {
+  background: var(--navy-800);
+}
+
+.schedule-row.in-preview {
+  background: var(--navy-700);
+  border-color: var(--gold);
+}
+
+.schedule-row.is-dragging {
+  opacity: 0.4;
+}
+
+.schedule-row.is-drop-target {
+  border-color: var(--gold);
+  border-style: dashed;
+}
+
+.schedule-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 8px;
+  border: none;
+  background: transparent;
+  color: var(--ivory);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.schedule-item svg {
+  flex-shrink: 0;
+  color: var(--gold-text);
+}
+
+.schedule-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-live,
+.schedule-missing {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.schedule-live {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--live);
+  color: white;
+}
+
+.schedule-missing {
+  color: var(--live);
+}
+
+.schedule-row.is-missing .schedule-item-title {
+  color: var(--text-dim);
+}
+
+/* Shown over the end of the title, only while pointing at the row. */
+.schedule-row-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--navy-800);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.schedule-row:hover .schedule-row-tools,
+.schedule-row-tools:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.schedule-row-tools button,
+.row-add {
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 14px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.schedule-row-tools button:hover:not(:disabled),
+.row-add:hover {
+  color: var(--gold-text-bright);
+}
+
+.schedule-row-tools button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.media-tile-add {
+  position: absolute;
+  top: 4px;
+  right: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
 }
 
-.live-preview-title {
-  margin: 0 0 16px;
-  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
-  font-size: 19px;
-  color: var(--ivory);
+.media-tile-add:hover {
+  background: var(--gold);
+  color: #201705;
 }
 
 .slide-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
 }
 
@@ -317,7 +678,7 @@ button, input, select, textarea {
 .slide-position {
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
-  min-width: 60px;
+  min-width: 92px;
   text-align: center;
 }
 
@@ -368,15 +729,11 @@ button, input, select, textarea {
   color: var(--gold-text-bright);
 }
 
-.btn-live {
+.live-controls .btn-live {
   font-weight: 600;
-}
-
-.btn-live.active {
   background: var(--live);
   border-color: var(--live);
   color: white;
-  animation: live-pulse 2s ease-in-out infinite;
 }
 
 @keyframes live-pulse {
@@ -723,8 +1080,16 @@ button, input, select, textarea {
   overflow-y: auto;
 }
 
-.bible-search-result {
+.bible-search-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
+}
+
+.bible-search-result {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;

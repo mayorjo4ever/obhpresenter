@@ -635,6 +635,78 @@ ipcMain.handle(IPC.RECORDING_DISCARD, () => {
   fs.rmSync(recordingDraftPath(), { force: true });
 });
 
+// ---------- Service schedule ----------
+
+const SCHEDULE_FILTERS = [{ name: "Only Believe service", extensions: ["obh"] }];
+
+function scheduleDraftPath(): string {
+  return path.join(app.getPath("userData"), "schedule-draft.json");
+}
+
+/** Written beside the target and then swapped in, so a power cut halfway
+ * through can't leave a half-written schedule behind. */
+function writeScheduleFile(filePath: string, content: string): void {
+  const temp = `${filePath}.tmp`;
+  fs.writeFileSync(temp, content, "utf-8");
+  fs.renameSync(temp, filePath);
+}
+
+ipcMain.handle(IPC.SCHEDULE_DRAFT_LOAD, () => {
+  try {
+    return fs.readFileSync(scheduleDraftPath(), "utf-8");
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.on(IPC.SCHEDULE_DRAFT_STORE, (_event, content: string) => {
+  try {
+    writeScheduleFile(scheduleDraftPath(), content);
+  } catch (err) {
+    // A full disk must not interrupt a service that is already running.
+    console.error("Could not store the schedule draft", err);
+  }
+});
+
+ipcMain.handle(IPC.SCHEDULE_OPEN, async () => {
+  const options: Electron.OpenDialogOptions = {
+    title: "Open service",
+    defaultPath: app.getPath("documents"),
+    properties: ["openFile"],
+    filters: SCHEDULE_FILTERS,
+  };
+  const result = controlWindow
+    ? await dialog.showOpenDialog(controlWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || result.filePaths.length === 0) return null;
+  const filePath = result.filePaths[0];
+  return { filePath, content: fs.readFileSync(filePath, "utf-8") };
+});
+
+ipcMain.handle(
+  IPC.SCHEDULE_SAVE,
+  async (_event, content: string, existingPath: string | null) => {
+    let filePath = existingPath;
+    if (!filePath) {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const options = {
+        title: "Save service",
+        defaultPath: path.join(app.getPath("documents"), `Service ${date}.obh`),
+        filters: SCHEDULE_FILTERS,
+      };
+      const result = controlWindow
+        ? await dialog.showSaveDialog(controlWindow, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      filePath = result.filePath;
+    }
+    writeScheduleFile(filePath, content);
+    return filePath;
+  }
+);
+
 // ---------- Background image gallery ----------
 // Thumbnails are generated on demand via Electron's built-in nativeImage
 // resizer so the gallery listing stays light; the full-resolution image is

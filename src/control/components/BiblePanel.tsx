@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   getBooks,
   getChapterCount,
@@ -13,6 +13,8 @@ import { BibleVerse } from "../../shared/types";
 import { abbreviateBook } from "../../data/bookAbbreviations";
 import { buildBibleItem } from "../../engine/presentationEngine";
 import { usePresentationStore } from "../../store/presentationStore";
+import { takeLive } from "../../store/scheduleStore";
+import AddToScheduleButton from "./AddToScheduleButton";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -41,6 +43,8 @@ export default function BiblePanel() {
 
   const [refQuery, setRefQuery] = useState("");
   const [refStatus, setRefStatus] = useState<string | null>(null);
+  /** Loads the typed reference at once instead of after the typing pause. */
+  const loadRefNow = useRef<(() => void) | null>(null);
 
   const [textQuery, setTextQuery] = useState("");
   const [searchResults, setSearchResults] = useState<VerseMatch[]>([]);
@@ -85,7 +89,9 @@ export default function BiblePanel() {
       return;
     }
     let cancelled = false;
-    const timer = setTimeout(async () => {
+    const load = async () => {
+      clearTimeout(timer);
+      loadRefNow.current = null;
       const verses =
         parsed.verse !== null
           ? await getVerses({
@@ -131,9 +137,12 @@ export default function BiblePanel() {
           ? `Loaded ${refLabel}`
           : `Loaded ${refLabel} (${verses.length} verses)`
       );
-    }, 400);
+    };
+    const timer = setTimeout(load, 400);
+    loadRefNow.current = load;
     return () => {
       cancelled = true;
+      loadRefNow.current = null;
       clearTimeout(timer);
     };
   }, [refQuery]);
@@ -212,6 +221,13 @@ export default function BiblePanel() {
           placeholder="e.g. John 14:14"
           value={refQuery}
           onChange={(e) => setRefQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Leaves the box, so that the next Enter sends the verse live.
+            if (e.key !== "Enter") return;
+            e.stopPropagation();
+            loadRefNow.current?.();
+            e.currentTarget.blur();
+          }}
         />
       </label>
       {refStatus && (
@@ -254,20 +270,35 @@ export default function BiblePanel() {
         </p>
       )}
       {searchResults.length > 0 && (
-        <div className="bible-search-results">
+        <div className="bible-search-results" data-loads-preview>
           {searchResults.map((match) => {
             const v = match.verse;
             return (
-              <button
-                key={`${v.book}-${v.chapter}-${v.verse}`}
-                className="bible-search-result"
-                onClick={() => handleResultClick(v)}
-              >
-                <span className="bible-search-ref">
-                  {abbreviateBook(v.book)} {v.chapter}:{v.verse}
-                </span>
-                <span className="bible-search-snippet">{highlightText(match)}</span>
-              </button>
+              <div key={`${v.book}-${v.chapter}-${v.verse}`} className="bible-search-row">
+                <button
+                  className="bible-search-result"
+                  onClick={() => handleResultClick(v)}
+                  onDoubleClick={takeLive}
+                  title="Click to preview, double-click to go live"
+                >
+                  <span className="bible-search-ref">
+                    {abbreviateBook(v.book)} {v.chapter}:{v.verse}
+                  </span>
+                  <span className="bible-search-snippet">{highlightText(match)}</span>
+                </button>
+                <AddToScheduleButton
+                  source={{
+                    type: "bible",
+                    reference: {
+                      book: v.book,
+                      chapter: v.chapter,
+                      startVerse: v.verse,
+                      endVerse: v.verse,
+                    },
+                    verses: [v],
+                  }}
+                />
+              </div>
             );
           })}
           {searchTotal > searchResults.length && (
