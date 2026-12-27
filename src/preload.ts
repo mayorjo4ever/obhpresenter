@@ -130,6 +130,10 @@ const bridge: ObhBridge = {
     ipcRenderer.invoke(IPC.RECORDING_UNSAVED),
   saveRecording: (): Promise<{ saved: boolean; filePath: string | null }> =>
     ipcRenderer.invoke(IPC.RECORDING_SAVE),
+  prepareVoice: (): Promise<void> => ipcRenderer.invoke(IPC.VOICE_PREPARE),
+  recognizeVoice: (samples: Float32Array): Promise<string> =>
+    ipcRenderer.invoke(IPC.VOICE_RECOGNIZE, samples),
+
   discardRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_DISCARD),
 };
 

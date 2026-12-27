@@ -1,70 +1,85 @@
 import { useRef, useState } from "react";
 import { FiMic } from "react-icons/fi";
+import { getVerseCounter } from "../../data/bibleAdapter";
 import { parseVoiceCommand } from "../../data/voiceCommand";
+import { describeMicrophoneError } from "../../engine/microphone";
+import { captureVoice, VoiceCapture } from "../../engine/voiceCapture";
 
 interface Props {
   onHymnCommand: (number: number) => void;
   onBibleCommand: (book: string, chapter: number, verse: number | null) => void;
+  /** Tells the operator what went wrong; null clears the last message */
+  onProblem: (message: string | null) => void;
 }
 
-/**
- * Uses Chromium's built-in speech recognition (available in Electron since
- * it ships Chromium). Note: this talks to a network speech service, so it
- * needs an internet connection — it won't work fully offline.
- */
-export default function VoiceCommandButton({ onHymnCommand, onBibleCommand }: Props) {
-  const [listening, setListening] = useState(false);
-  const [supported] = useState(
-    () => typeof window !== "undefined" && "webkitSpeechRecognition" in window
-  );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
+type VoiceState = "idle" | "starting" | "listening" | "working";
 
-  function start() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const SpeechRecognition = (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+const LABELS: Record<VoiceState, string> = {
+  idle: "Voice",
+  starting: "Voice",
+  listening: "Listening…",
+  working: "Working…",
+};
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+/** Press, say "hymn 42" or "John 3 16", and it opens in the preview. The
+ * speech engine is part of the app, so this needs no internet connection. */
+export default function VoiceCommandButton({
+  onHymnCommand,
+  onBibleCommand,
+  onProblem,
+}: Props) {
+  const [state, setState] = useState<VoiceState>("idle");
+  const captureRef = useRef<VoiceCapture | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript as string;
-      const result = parseVoiceCommand(transcript);
-      if (result?.type === "hymn") {
-        onHymnCommand(result.number);
-      } else if (result?.type === "bible") {
-        onBibleCommand(result.book, result.chapter, result.verse);
+  async function listen() {
+    onProblem(null);
+    setState("starting");
+    try {
+      // Loads while the operator is still speaking.
+      window.obh.prepareVoice().catch((): void => undefined);
+      captureRef.current = await captureVoice();
+      setState("listening");
+      const audio = await captureRef.current.audio;
+      if (!audio) {
+        onProblem("Nothing was heard. Check the microphone.");
+        return;
       }
-    };
 
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setListening(true);
+      setState("working");
+      const heard = (await window.obh.recognizeVoice(audio)).trim().toLowerCase();
+      const command = parseVoiceCommand(heard, await getVerseCounter());
+      if (command?.type === "hymn") {
+        onHymnCommand(command.number);
+      } else if (command?.type === "bible") {
+        onBibleCommand(command.book, command.chapter, command.verse);
+      } else {
+        onProblem(
+          heard
+            ? `Heard “${heard}”. Try “hymn 42” or “John 3 16”.`
+            : "No words were heard. Please try again."
+        );
+      }
+    } catch (error) {
+      console.error("Voice command failed", error);
+      onProblem(describeMicrophoneError(error) ?? "Voice could not start. Please try again.");
+    } finally {
+      setState("idle");
+      // So that Enter sends the preview live instead of pressing Voice again.
+      buttonRef.current?.blur();
+    }
   }
-
-  function stop() {
-    recognitionRef.current?.stop();
-    setListening(false);
-  }
-
-  if (!supported) return null;
 
   return (
     <button
-      className={listening ? "btn btn-voice listening" : "btn btn-voice"}
-      onClick={listening ? stop : start}
+      ref={buttonRef}
+      className={state === "listening" ? "btn btn-voice listening" : "btn btn-voice"}
+      disabled={state === "starting" || state === "working"}
+      onClick={state === "listening" ? () => captureRef.current?.finish() : listen}
       title='Say "hymn 42" or "John 3 16"'
     >
       <FiMic aria-hidden="true" />
-      {listening ? "Listening…" : "Voice"}
+      {LABELS[state]}
     </button>
   );
 }

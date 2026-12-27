@@ -238,6 +238,8 @@ export const IPC = {
   RECORDING_UNSAVED: "recording:unsaved",
   RECORDING_SAVE: "recording:save",
   RECORDING_DISCARD: "recording:discard",
+  VOICE_PREPARE: "voice:prepare",
+  VOICE_RECOGNIZE: "voice:recognize",
 } as const;
 
 /** Constant MP3 bitrate, so a file's length follows from its size.
@@ -385,6 +387,8 @@ export interface ObhBridge {
   /** Asks where to save the finished draft, then moves it there */
   saveRecording: () => Promise<{ saved: boolean; filePath: string | null }>;
   discardRecording: () => Promise<void>;
+  prepareVoice: () => Promise<void>;
+  recognizeVoice: (samples: Float32Array) => Promise<string>;
 }
 
 declare global {

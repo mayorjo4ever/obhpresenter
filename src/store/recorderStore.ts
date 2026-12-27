@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { describeMicrophoneError } from "../engine/microphone";
 import { Mp3Recorder, startMp3Recorder } from "../engine/mp3Recorder";
 
 /** "stopped" = finished, but not yet saved or discarded */
@@ -37,14 +38,8 @@ const DISK_ERROR =
   "The recording could not be written. Check that the disk is not full. Everything up to this point was kept.";
 
 function describeStartError(error: unknown): string {
-  const name = error instanceof DOMException ? error.name : "";
-  if (name === "NotFoundError") return "No microphone was found. Connect one and try again.";
-  if (name === "OverconstrainedError")
-    return "The chosen microphone is not connected. Choose another one.";
-  if (name === "NotAllowedError")
-    return "The microphone is blocked. Allow desktop apps to use it in your computer's privacy settings.";
-  if (name === "NotReadableError")
-    return "The microphone could not be opened. Another program may be using it.";
+  const problem = describeMicrophoneError(error);
+  if (problem) return problem;
   return "Recording could not start. Check the microphone and free disk space, then try again.";
 }
 
