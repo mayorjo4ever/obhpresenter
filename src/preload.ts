@@ -132,8 +132,8 @@ const bridge: ObhBridge = {
   saveRecording: (): Promise<{ saved: boolean; filePath: string | null }> =>
     ipcRenderer.invoke(IPC.RECORDING_SAVE),
   prepareVoice: (): Promise<void> => ipcRenderer.invoke(IPC.VOICE_PREPARE),
-  recognizeVoice: (samples: Float32Array): Promise<string> =>
-    ipcRenderer.invoke(IPC.VOICE_RECOGNIZE, samples),
+  recognizeVoice: (samples, vocabulary) =>
+    ipcRenderer.invoke(IPC.VOICE_RECOGNIZE, samples, vocabulary),
 
   startRemote: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_START),
   stopRemote: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_STOP),

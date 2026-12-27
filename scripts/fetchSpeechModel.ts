@@ -9,9 +9,9 @@ import path from "node:path";
  * for git (75 MB), so every build machine fetches it once into speech-model/,
  * and packaging copies it into the app. The app itself never downloads it.
  *
- * assets/voice-words.txt belongs to this model: it lists the book names and
- * "hymn", split into the model's own word pieces (its bpe.model), so that the
- * engine leans towards them. It has to be made again if the model changes.
+ * src/speech/wordPieces.json belongs to this model: it splits every word that
+ * can be in a command into the model's own word pieces (its bpe.model, read
+ * with SentencePiece). It has to be made again if the model changes.
  */
 const MODEL = "sherpa-onnx-zipformer-gigaspeech-2023-12-12";
 const URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${MODEL}.tar.bz2`;

@@ -1,3 +1,6 @@
+import type { VoiceVocabulary } from "../speech/commandGraph";
+import type { VoiceResult } from "../speech/recognizer";
+
 /**
  * Shared types — imported by main process, preload, control renderer,
  * and projector renderer. No Electron or React imports allowed here.
@@ -398,7 +401,10 @@ export interface ObhBridge {
   saveRecording: () => Promise<{ saved: boolean; filePath: string | null }>;
   discardRecording: () => Promise<void>;
   prepareVoice: () => Promise<void>;
-  recognizeVoice: (samples: Float32Array) => Promise<string>;
+  recognizeVoice: (
+    samples: Float32Array,
+    vocabulary: VoiceVocabulary
+  ) => Promise<VoiceResult>;
 
   /** Phone remote: a phone on the same WiFi controls the slides from its
    * browser. */
