@@ -1,21 +1,22 @@
 import { usePresentationStore } from "../../store/presentationStore";
+import { takeLive } from "../../store/scheduleStore";
 
 export default function FooterToolbar() {
   const previous = usePresentationStore((s) => s.previous);
   const next = usePresentationStore((s) => s.next);
   const toggleBlank = usePresentationStore((s) => s.toggleBlank);
-  const goLive = usePresentationStore((s) => s.goLive);
   const stopLive = usePresentationStore((s) => s.stopLive);
   const isBlank = usePresentationStore((s) => s.isBlank);
   const isLive = usePresentationStore((s) => s.isLive);
-  const item = usePresentationStore((s) => s.item);
-  const cursor = usePresentationStore((s) => s.cursor);
+  const cursor = usePresentationStore((s) => (s.isLive ? s.liveCursor : s.cursor));
+  const hasPreview = usePresentationStore((s) => s.item !== null);
   const splitLongVerses = usePresentationStore((s) => s.splitLongVerses);
   const setSplitLongVerses = usePresentationStore((s) => s.setSplitLongVerses);
   const displayMode = usePresentationStore((s) => s.displayMode);
   const setDisplayMode = usePresentationStore((s) => s.setDisplayMode);
 
-  const disabled = !item;
+  // The arrows follow the live slides, or the preview when nothing is live.
+  const disabled = !cursor;
 
   // "Two lines" and "One line" are two different mechanisms under the
   // hood (splitLongVerses chunks a verse ~2 lines per screen; displayMode
@@ -40,7 +41,9 @@ export default function FooterToolbar() {
           ◀ Prev
         </button>
         <span className="slide-position">
-          {cursor ? `${cursor.index + 1} / ${item?.slides.length ?? 0}` : "—"}
+          {cursor
+            ? `${isLive ? "Live" : "Preview"} ${cursor.index + 1} / ${cursor.item.slides.length}`
+            : "—"}
         </span>
         <button disabled={disabled || cursor?.isLast} onClick={next}>
           Next ▶
@@ -72,17 +75,21 @@ export default function FooterToolbar() {
       <div className="live-controls">
         <button
           className={isBlank ? "btn-active" : ""}
-          disabled={disabled}
+          disabled={!isLive}
           onClick={toggleBlank}
         >
           Blank (B)
         </button>
+        <button disabled={!isLive} onClick={stopLive} title="Take everything off the projector">
+          End Live
+        </button>
         <button
-          className={isLive ? "btn-live active" : "btn-live"}
-          disabled={disabled}
-          onClick={isLive ? stopLive : goLive}
+          className="btn-live"
+          disabled={!hasPreview}
+          onClick={takeLive}
+          title="Show the preview on the projector"
         >
-          {isLive ? "● LIVE" : "Go Live"}
+          Go Live (Enter)
         </button>
       </div>
     </footer>

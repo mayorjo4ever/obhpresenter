@@ -1,6 +1,7 @@
 import {
   BibleReference,
   BibleVerse,
+  ContentSource,
   DisplayMode,
   Hymn,
   HymnBlock,
@@ -159,7 +160,14 @@ export function buildHymnItem(
     type: "hymn",
     title: heading,
     slides,
+    source: { type: "hymn", hymn },
   };
+}
+
+function bibleTitle(reference: BibleReference): string {
+  const { book, chapter, startVerse, endVerse } = reference;
+  const range = endVerse !== startVerse ? `${startVerse}-${endVerse}` : startVerse;
+  return `${abbreviateBook(book)} ${chapter}:${range}`;
 }
 
 export function buildBibleItem(
@@ -169,9 +177,8 @@ export function buildBibleItem(
   splitLongVerses = true
 ): PresentationItem {
   const shortBook = abbreviateBook(reference.book);
-  const title = `${shortBook} ${reference.chapter}:${reference.startVerse}${
-    reference.endVerse !== reference.startVerse ? `-${reference.endVerse}` : ""
-  }`;
+  const title = bibleTitle(reference);
+  const source: ContentSource = { type: "bible", reference, verses };
 
   if (mode === "verse") {
     // Bible: each verse is naturally a "unit", but a long verse still gets
@@ -190,7 +197,7 @@ export function buildBibleItem(
         )
       );
     });
-    return { id: nextId("item"), type: "bible", title, slides };
+    return { id: nextId("item"), type: "bible", title, slides, source };
   }
 
   // line mode: split long verses into individual lines by sentence-ish breaks
@@ -211,7 +218,7 @@ export function buildBibleItem(
     });
   });
 
-  return { id: nextId("item"), type: "bible", title, slides: lineSlides };
+  return { id: nextId("item"), type: "bible", title, slides: lineSlides, source };
 }
 
 export function buildMediaItem(media: MediaItem, loop = true): PresentationItem {
@@ -232,6 +239,7 @@ export function buildMediaItem(media: MediaItem, loop = true): PresentationItem 
       },
     ],
     media: { id: media.id, kind: media.kind, loop: media.kind === "video" ? loop : false },
+    source: { type: "media", media, loop },
   };
 }
 
@@ -253,7 +261,42 @@ export function buildNoteItem(note: NoteItem): PresentationItem {
     type: "note",
     title: heading,
     slides,
+    source: { type: "note", note },
   };
+}
+
+/** Builds the item for any kind of content, e.g. a schedule entry. */
+export function buildItem(
+  source: ContentSource,
+  mode: DisplayMode,
+  splitLongVerses: boolean
+): PresentationItem {
+  switch (source.type) {
+    case "hymn":
+      return buildHymnItem(source.hymn, mode, splitLongVerses);
+    case "bible":
+      return buildBibleItem(source.reference, source.verses, mode, splitLongVerses);
+    case "media":
+      return buildMediaItem(source.media, source.loop);
+    case "note":
+      return buildNoteItem(source.note);
+  }
+}
+
+/** Short name for a piece of content in the schedule list. */
+export function sourceTitle(source: ContentSource): string {
+  switch (source.type) {
+    case "hymn":
+      return typeof source.hymn.id === "number"
+        ? `${source.hymn.id}. ${source.hymn.title}`
+        : source.hymn.title;
+    case "bible":
+      return bibleTitle(source.reference);
+    case "media":
+      return source.media.name;
+    case "note":
+      return source.note.title.trim() || source.note.body.trim().split("\n")[0] || "Note";
+  }
 }
 
 /**

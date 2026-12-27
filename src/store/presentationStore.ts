@@ -4,8 +4,12 @@ import { buildHymnItem, buildMediaItem, buildNoteItem, PresentationCursor } from
 
 interface PresentationState {
   displayMode: DisplayMode;
+  /** The preview: what the operator is getting ready. Selecting content only
+   * ever changes this, never the projector. */
   item: PresentationItem | null;
   cursor: PresentationCursor | null;
+  /** What the projector is showing. Null unless isLive. */
+  liveCursor: PresentationCursor | null;
   isBlank: boolean;
   isLive: boolean;
   background: string | null;
@@ -28,10 +32,13 @@ interface PresentationState {
   loadMedia: (media: MediaItem, loop?: boolean) => void;
   loadNote: (note: NoteItem) => void;
   loadItem: (item: PresentationItem) => void;
+  /** Next/previous move the live slides, or the preview when nothing is live. */
   next: () => void;
   previous: () => void;
   goTo: (index: number) => void;
+  goToLive: (index: number) => void;
   toggleBlank: () => void;
+  /** Sends the preview, at its current slide, to the projector. */
   goLive: () => void;
   stopLive: () => void;
   setBackground: (dataUrl: string | null) => void;
@@ -40,24 +47,17 @@ interface PresentationState {
   setSplitLongVerses: (value: boolean) => void;
 }
 
-/** Push current state to the projector window via the preload bridge.
+/** Push the live state to the projector window via the preload bridge.
  * No-op outside Electron (e.g. quick UI iteration in a plain browser). */
-function broadcast(state: ProjectorState) {
-  window.obh?.sendState(state);
-}
-
-function toProjectorState(s: {
-  item: PresentationItem | null;
-  cursor: PresentationCursor | null;
-  isBlank: boolean;
-  isLive: boolean;
-}): ProjectorState {
-  return {
-    item: s.item,
-    currentSlideIndex: s.cursor?.index ?? 0,
+function broadcast(s: Pick<PresentationState, "liveCursor" | "isBlank" | "isLive">) {
+  const live = s.liveCursor;
+  const state: ProjectorState = {
+    item: live && { ...live.item, source: undefined, scheduleEntryId: undefined },
+    currentSlideIndex: live?.index ?? 0,
     isBlank: s.isBlank,
     isLive: s.isLive,
   };
+  window.obh?.sendState(state);
 }
 
 let lastLoggedItemId: string | null = null;
@@ -70,14 +70,10 @@ function buildLogTitle(item: PresentationItem): string {
   return item.title;
 }
 
-/** Logs an item the moment it's actually visible to the congregation —
- * called both when freshly going live, and when switching items while
- * already live (the common case: go live once at service start, then
- * just click through hymns/verses/notes without pressing "Go Live"
- * again each time). Skips duplicate consecutive entries for the same
- * item either way. */
-function maybeLogItem(item: PresentationItem | null) {
-  if (item && item.id !== lastLoggedItemId) {
+/** Logs an item the moment it is shown to the congregation. Sending the
+ * same item live again (e.g. at another slide) doesn't log it twice. */
+function maybeLogItem(item: PresentationItem) {
+  if (item.id !== lastLoggedItemId) {
     lastLoggedItemId = item.id;
     window.obh?.appendLog({ type: item.type, title: buildLogTitle(item) });
   }
@@ -87,6 +83,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   displayMode: "verse",
   item: null,
   cursor: null,
+  liveCursor: null,
   isBlank: false,
   isLive: false,
   background: null,
@@ -109,65 +106,52 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     get().loadItem(buildNoteItem(note));
   },
 
-  loadItem: (item) => {
-    const cursor = new PresentationCursor(item, 0);
-    set({ item, cursor, isBlank: false });
-    if (get().isLive) {
-      broadcast(toProjectorState({ ...get(), item, cursor, isBlank: false }));
-      maybeLogItem(item);
-    }
-  },
+  loadItem: (item) => set({ item, cursor: new PresentationCursor(item, 0) }),
 
   next: () => {
-    const { cursor } = get();
-    if (!cursor) return;
-    const nextCursor = cursor.next();
-    set({ cursor: nextCursor });
-    if (get().isLive) broadcast(toProjectorState({ ...get(), cursor: nextCursor }));
+    const { isLive, liveCursor, cursor, goTo, goToLive } = get();
+    if (isLive && liveCursor) goToLive(liveCursor.index + 1);
+    else if (cursor) goTo(cursor.index + 1);
   },
 
   previous: () => {
-    const { cursor } = get();
-    if (!cursor) return;
-    const prevCursor = cursor.previous();
-    set({ cursor: prevCursor });
-    if (get().isLive) broadcast(toProjectorState({ ...get(), cursor: prevCursor }));
+    const { isLive, liveCursor, cursor, goTo, goToLive } = get();
+    if (isLive && liveCursor) goToLive(liveCursor.index - 1);
+    else if (cursor) goTo(cursor.index - 1);
   },
 
   goTo: (index) => {
     const { cursor } = get();
-    if (!cursor) return;
-    const gone = cursor.goTo(index);
-    set({ cursor: gone });
-    if (get().isLive) broadcast(toProjectorState({ ...get(), cursor: gone }));
+    if (cursor) set({ cursor: cursor.goTo(index) });
+  },
+
+  goToLive: (index) => {
+    const { liveCursor } = get();
+    if (!liveCursor) return;
+    set({ liveCursor: liveCursor.goTo(index) });
+    broadcast(get());
   },
 
   toggleBlank: () => {
-    const isBlank = !get().isBlank;
-    set({ isBlank });
-    if (get().isLive) broadcast(toProjectorState({ ...get(), isBlank }));
+    if (!get().isLive) return;
+    set({ isBlank: !get().isBlank });
+    broadcast(get());
   },
 
   goLive: () => {
+    const { cursor } = get();
+    if (!cursor) return;
     // Going live always guarantees the projector actually shows something —
     // otherwise a stale isBlank:true from before could leave it dark even
     // though the operator just pressed "Go Live".
-    set({ isLive: true, isBlank: false });
-    broadcast(toProjectorState({ ...get(), isLive: true, isBlank: false }));
-
-    // Log the moment something is actually shown to the congregation —
-    // not every "Go Live" click (pressing it again to un-blank the same
-    // item shouldn't create a second entry for it).
-    const item = get().item;
-    if (item && item.id !== lastLoggedItemId) {
-      lastLoggedItemId = item.id;
-      window.obh?.appendLog({ type: item.type, title: buildLogTitle(item) });
-    }
+    set({ liveCursor: cursor, isLive: true, isBlank: false });
+    broadcast(get());
+    maybeLogItem(cursor.item);
   },
 
   stopLive: () => {
-    set({ isLive: false });
-    broadcast(toProjectorState({ ...get(), isLive: false }));
+    set({ liveCursor: null, isLive: false, isBlank: false });
+    broadcast(get());
   },
 
   setBackground: (dataUrl) => {

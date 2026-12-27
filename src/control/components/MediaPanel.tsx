@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { MediaItem, MediaLibraryState } from "../../shared/types";
 import { usePresentationStore } from "../../store/presentationStore";
+import { takeLive, useScheduleStore } from "../../store/scheduleStore";
+import AddToScheduleButton from "./AddToScheduleButton";
 
 const EMPTY: MediaLibraryState = { items: [] };
 
@@ -27,11 +29,13 @@ export default function MediaPanel() {
   async function handleAdd() {
     const state = await window.obh?.addMedia();
     if (state) setLibrary(state);
+    void useScheduleStore.getState().refresh();
   }
 
   async function handleRemove(id: string) {
     const state = await window.obh?.removeMedia(id);
     if (state) setLibrary(state);
+    void useScheduleStore.getState().refresh();
   }
 
   function handleSelect(item: MediaItem) {
@@ -62,7 +66,7 @@ export default function MediaPanel() {
           No media yet — add an image or video to project it full-screen.
         </p>
       ) : (
-        <div className="media-grid">
+        <div className="media-grid" data-loads-preview>
           {library.items.map((item) => {
             const isActive =
               currentItem?.type === "media" && currentItem.media?.id === item.id;
@@ -74,7 +78,8 @@ export default function MediaPanel() {
                 <button
                   className="media-tile-select"
                   onClick={() => handleSelect(item)}
-                  title="Load this media"
+                  onDoubleClick={takeLive}
+                  title="Click to preview, double-click to go live"
                 >
                   {item.kind === "image" ? (
                     <img src={mediaUrl(item.id)} alt="" />
@@ -86,6 +91,10 @@ export default function MediaPanel() {
                   <span className="media-tile-name">{item.name}</span>
                   <span className="media-tile-kind">{item.kind}</span>
                 </button>
+                <AddToScheduleButton
+                  className="media-tile-add"
+                  source={{ type: "media", media: item, loop }}
+                />
                 <button
                   className="media-tile-remove"
                   onClick={() => handleRemove(item.id)}

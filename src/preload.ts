@@ -113,6 +113,15 @@ const bridge: ObhBridge = {
     ipcRenderer.invoke(IPC.LOG_EXPORT),
   clearLog: (): Promise<LogEntry[]> => ipcRenderer.invoke(IPC.LOG_CLEAR),
 
+  loadScheduleDraft: (): Promise<string | null> =>
+    ipcRenderer.invoke(IPC.SCHEDULE_DRAFT_LOAD),
+  storeScheduleDraft: (content: string) =>
+    ipcRenderer.send(IPC.SCHEDULE_DRAFT_STORE, content),
+  openSchedule: (): Promise<{ filePath: string; content: string } | null> =>
+    ipcRenderer.invoke(IPC.SCHEDULE_OPEN),
+  saveSchedule: (content: string, filePath: string | null): Promise<string | null> =>
+    ipcRenderer.invoke(IPC.SCHEDULE_SAVE, content, filePath),
+
   startRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_START),
   appendRecording: (mp3: Uint8Array): Promise<void> =>
     ipcRenderer.invoke(IPC.RECORDING_APPEND, mp3),

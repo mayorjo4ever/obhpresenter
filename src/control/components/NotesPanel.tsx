@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { NoteItem, NoteLibraryState } from "../../shared/types";
 import { usePresentationStore } from "../../store/presentationStore";
+import { takeLive, useScheduleStore } from "../../store/scheduleStore";
 import AddNoteModal from "./AddNoteModal";
+import AddToScheduleButton from "./AddToScheduleButton";
 
 const EMPTY: NoteLibraryState = { items: [] };
 
@@ -22,6 +24,7 @@ export default function NotesPanel() {
   async function handleSave(note: { id?: string; title: string; body: string }) {
     const state = await window.obh?.saveNote(note);
     if (state) setLibrary(state);
+    void useScheduleStore.getState().refresh();
   }
 
   async function handleRemove(id: string) {
@@ -50,17 +53,19 @@ export default function NotesPanel() {
           No notes yet — add a Topic, Announcement, or News slide to project.
         </p>
       ) : (
-        <div className="note-list">
+        <div className="note-list" data-loads-preview>
           {library.items.map((note) => (
             <div key={note.id} className="note-list-row">
               <button
                 className="note-list-item"
                 onClick={() => loadNote(note)}
-                title="Load this note"
+                onDoubleClick={takeLive}
+                title="Click to preview, double-click to go live"
               >
                 <span className="note-list-title">{note.title || "Note"}</span>
                 <span className="note-list-body">{note.body}</span>
               </button>
+              <AddToScheduleButton source={{ type: "note", note }} />
               <button
                 className="note-list-edit"
                 onClick={() => {

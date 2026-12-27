@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { Hymn } from "../../shared/types";
+import { takeLive } from "../../store/scheduleStore";
+import AddToScheduleButton from "./AddToScheduleButton";
 
 interface Props {
   hymns: Hymn[];
@@ -31,15 +33,21 @@ export default function HymnList({ hymns, onSelect, onDelete }: Props) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <div className="hymn-list-items">
+      <div className="hymn-list-items" data-loads-preview>
         {filtered.map((hymn) => (
           <div key={hymn.id} className="hymn-list-row">
-            <button className="hymn-list-item" onClick={() => onSelect(hymn)}>
+            <button
+              className="hymn-list-item"
+              onClick={() => onSelect(hymn)}
+              onDoubleClick={takeLive}
+              title="Click to preview, double-click to go live"
+            >
               <span className="hymn-number">
                 {hymn.source === "custom" ? "★" : hymn.id}
               </span>
               <span className="hymn-title">{hymn.title}</span>
             </button>
+            <AddToScheduleButton source={{ type: "hymn", hymn }} />
             {hymn.source === "custom" && onDelete && (
               <button
                 className="hymn-delete"
