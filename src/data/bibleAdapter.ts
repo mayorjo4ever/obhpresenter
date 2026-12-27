@@ -77,18 +77,93 @@ export async function getChapterCount(book: string): Promise<number> {
   return max;
 }
 
-export async function searchVerses(query: string, limit = 30): Promise<BibleVerse[]> {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const all = await loadAll();
-  const results: BibleVerse[] = [];
-  for (const v of all) {
-    if (v.text.toLowerCase().includes(q)) {
-      results.push(v);
-      if (results.length >= limit) break;
+export interface VerseMatch {
+  verse: BibleVerse;
+  /** [start, end) offsets into verse.text of the words that matched */
+  highlights: Array<[number, number]>;
+}
+
+export interface VerseSearchResult {
+  matches: VerseMatch[];
+  /** How many verses matched in all, including those past the limit */
+  total: number;
+}
+
+const WORD = /[\p{L}\p{N}]+(?:['’‘][\p{L}\p{N}]+)*/gu;
+
+/** Lowercased word with apostrophes dropped, so "Lord's" typed on a
+ * keyboard matches the curly "Lord’s" in the KJV text. */
+function normalizeWord(word: string): string {
+  return word.toLowerCase().replace(/['’‘]/g, "");
+}
+
+function toWords(text: string): string[] {
+  return (text.match(WORD) ?? []).map(normalizeWord);
+}
+
+/** Each verse as " word word word " — punctuation gone, and every word
+ * preceded by a space so " lov" finds words that start with "lov". */
+let searchIndex: string[] | null = null;
+
+function findHighlights(
+  text: string,
+  words: string[],
+  isPhrase: boolean
+): Array<[number, number]> {
+  const tokens = Array.from(text.matchAll(WORD), (m) => ({
+    word: normalizeWord(m[0]),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  if (!isPhrase) {
+    return tokens
+      .filter((t) => words.some((w) => t.word.startsWith(w)))
+      .map((t) => [t.start, t.end]);
+  }
+  const last = words.length - 1;
+  const ranges: Array<[number, number]> = [];
+  for (let i = 0; i + last < tokens.length; i++) {
+    const hit = words.every((w, j) =>
+      j === last ? tokens[i + j].word.startsWith(w) : tokens[i + j].word === w
+    );
+    if (hit) {
+      ranges.push([tokens[i].start, tokens[i + last].end]);
+      i += last;
     }
   }
-  return results;
+  return ranges;
+}
+
+/** Finds verses containing a word or phrase, ignoring case and punctuation.
+ * Best matches come first, each group in Bible order: the exact phrase, then
+ * the phrase with its last word unfinished ("lov" -> "loved"), then verses
+ * that contain all the words but not side by side. */
+export async function searchVerses(query: string, limit = 50): Promise<VerseSearchResult> {
+  const words = toWords(query);
+  if (words.length === 0) return { matches: [], total: 0 };
+
+  const all = await loadAll();
+  searchIndex ??= all.map((v) => ` ${toWords(v.text).join(" ")} `);
+
+  const phrase = ` ${words.join(" ")}`;
+  const exact: BibleVerse[] = [];
+  const partial: BibleVerse[] = [];
+  const scattered: BibleVerse[] = [];
+  searchIndex.forEach((text, i) => {
+    if (text.includes(`${phrase} `)) exact.push(all[i]);
+    else if (text.includes(phrase)) partial.push(all[i]);
+    else if (words.every((w) => text.includes(` ${w}`))) scattered.push(all[i]);
+  });
+
+  const phraseCount = exact.length + partial.length;
+  const ranked = [...exact, ...partial, ...scattered];
+  return {
+    matches: ranked.slice(0, limit).map((verse, i) => ({
+      verse,
+      highlights: findHighlights(verse.text, words, i < phraseCount),
+    })),
+    total: ranked.length,
+  };
 }
 
 export async function hasBibleData(): Promise<boolean> {
