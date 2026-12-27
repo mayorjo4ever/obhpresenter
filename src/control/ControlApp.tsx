@@ -17,6 +17,7 @@ import AboutModal from "./components/AboutModal";
 import DisplayModal from "./components/DisplayModal";
 import RecorderButton from "./components/RecorderButton";
 import RecorderModal from "./components/RecorderModal";
+import ThemeButton from "./components/ThemeButton";
 import VoiceCommandButton from "./components/VoiceCommandButton";
 import hymnsData from "../data/hymns.json";
 import iconUrl from "../../assets/icon.png";
@@ -185,6 +186,7 @@ export default function ControlApp() {
           <button className="btn" onClick={() => setShowHistory(true)}>
             History
           </button>
+          <ThemeButton />
           <button className="btn" onClick={() => setShowAbout(true)}>
             About
           </button>

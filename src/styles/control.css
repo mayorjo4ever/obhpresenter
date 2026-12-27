@@ -12,8 +12,30 @@
   --text-dim: #8993ac;
   --gold: #c9a227;
   --gold-bright: #e3c05a;
+  /* Gold used as lettering; separate because it must be darker on white. */
+  --gold-text: var(--gold);
+  --gold-text-bright: var(--gold-bright);
+  --active-bg: #402f16;
   --live: #c9433a;
   font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+/* White look. Same variable names as above, so --navy-* are the surfaces
+   (950 = page, 700 = selected) and --ivory is the main text colour. */
+:root[data-theme="light"] {
+  --navy-950: #ffffff;
+  --navy-900: #f8f9fb;
+  --navy-800: #edf0f5;
+  --navy-700: #fbf3da;
+  --border: #c9d0dc;
+  --ivory: #1a2233;
+  --text-dim: #566078;
+  --gold: #b08a1a;
+  --gold-bright: #d9b548;
+  --gold-text: #7d5f00;
+  --gold-text-bright: #6e5300;
+  --live: #b8332a;
+  --active-bg: #f6e6b4;
 }
 
 * { box-sizing: border-box; }
@@ -50,6 +72,14 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+/* When space is short the voice status is cut off, not the logo or buttons. */
+.brand-lockup,
+.header-actions .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-lockup {
@@ -76,7 +106,7 @@ button, input, select, textarea {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
   font-size: 18px;
   font-weight: 700;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   letter-spacing: 0.01em;
 }
 
@@ -175,7 +205,7 @@ button, input, select, textarea {
 .hymn-list-item:hover { background: var(--navy-800); }
 
 .hymn-number {
-  color: var(--gold);
+  color: var(--gold-text);
   font-variant-numeric: tabular-nums;
   width: 28px;
   flex-shrink: 0;
@@ -329,13 +359,13 @@ button, input, select, textarea {
 .split-option.active {
   background: var(--navy-700);
   border-color: var(--gold);
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
 }
 
 .btn-active {
-  background: #402f16;
+  background: var(--active-bg);
   border-color: var(--gold);
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
 }
 
 .btn-live {
@@ -372,7 +402,7 @@ button, input, select, textarea {
 
 .btn-add-song:hover {
   border-color: var(--gold);
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
 }
 
 .hymn-list-row {
@@ -426,7 +456,7 @@ button, input, select, textarea {
 .modal h3 {
   margin: 0 0 4px;
   font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
 }
 
 .modal-input {
@@ -548,8 +578,9 @@ button, input, select, textarea {
   border-radius: 6px;
   border: 2px solid var(--border);
   aspect-ratio: 4 / 3;
+  /* Shows the black projector screen in both looks, so the text is fixed too. */
   background: #000;
-  color: var(--text-dim);
+  color: #8993ac;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -559,7 +590,7 @@ button, input, select, textarea {
 
 .background-thumb-none.active {
   border-color: var(--gold);
-  color: var(--ivory);
+  color: #ede6d3;
 }
 
 .modal-actions {
@@ -606,7 +637,7 @@ button, input, select, textarea {
 }
 
 .sidebar-tabs .tab.active {
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   border-bottom-color: var(--gold);
 }
 
@@ -678,7 +709,7 @@ button, input, select, textarea {
 }
 
 .bible-ref-status {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 12px;
   margin: 0;
 }
@@ -713,7 +744,7 @@ button, input, select, textarea {
 
 .bible-search-ref {
   font-size: 11px;
-  color: var(--gold);
+  color: var(--gold-text);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -725,7 +756,7 @@ button, input, select, textarea {
 
 .bible-search-snippet mark {
   background: none;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   font-weight: 600;
 }
 
@@ -751,7 +782,7 @@ button, input, select, textarea {
 .about-title {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
   font-size: 24px;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   margin: 0;
 }
 
@@ -782,7 +813,7 @@ button, input, select, textarea {
 }
 
 .about-contact {
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   font-size: 13px;
   text-decoration: none;
 }
@@ -843,7 +874,7 @@ button, input, select, textarea {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--gold);
+  color: var(--gold-text);
   border: 1px solid var(--gold);
   border-radius: 4px;
   padding: 1px 5px;
@@ -864,7 +895,7 @@ button, input, select, textarea {
 .modal-subheading {
   margin: 0;
   font-size: 15px;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
 }
 
@@ -888,7 +919,7 @@ button, input, select, textarea {
 
 .wireless-url {
   font-size: 14px;
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
   word-break: break-all;
 }
 
@@ -987,7 +1018,7 @@ button, input, select, textarea {
 }
 
 .media-tile-video-icon {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 22px;
 }
 
@@ -1189,7 +1220,7 @@ button, input, select, textarea {
 
 .note-list-title {
   font-size: 12px;
-  color: var(--gold);
+  color: var(--gold-text);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -1214,7 +1245,7 @@ button, input, select, textarea {
 }
 
 .note-list-edit:hover {
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .note-quick-labels {
@@ -1236,7 +1267,7 @@ button, input, select, textarea {
 
 .btn-chip:hover {
   border-color: var(--gold);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* ---------- Service history / log ---------- */
@@ -1338,7 +1369,7 @@ button, input, select, textarea {
 
 .recorder-status--paused,
 .recorder-status--stopped {
-  color: var(--gold-bright);
+  color: var(--gold-text-bright);
 }
 
 .recorder-time {
