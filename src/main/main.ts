@@ -5,6 +5,7 @@ import {
   ipcMain,
   nativeImage,
   net,
+  powerSaveBlocker,
   protocol,
   screen,
   session,
@@ -30,6 +31,7 @@ import {
   NoteLibraryState,
   LogEntry,
   ProjectorState,
+  RECORDING_KBPS,
   WirelessStatus,
 } from "../shared/types";
 
@@ -147,6 +149,21 @@ function createControlWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  controlWindow.on("close", (event) => {
+    if (recordingFd === null || !controlWindow) return;
+    const choice = dialog.showMessageBoxSync(controlWindow, {
+      type: "warning",
+      message: "A sound recording is still running.",
+      detail:
+        "If you close now, recording stops. You can save it the next time you open the app.",
+      buttons: ["Keep recording", "Stop and close"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice === 0) event.preventDefault();
+    else closeRecordingDraft();
   });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
@@ -544,6 +561,78 @@ ipcMain.handle(IPC.LOG_EXPORT, async () => {
 ipcMain.handle(IPC.LOG_CLEAR, () => {
   writeLog([]);
   return [];
+});
+
+// ---------- Sound recorder ----------
+// The control window encodes the microphone to MP3 and sends it here piece
+// by piece. It goes straight into a single draft file in userData, which is
+// moved to wherever the operator chooses on Save.
+
+let recordingFd: number | null = null;
+let recordingBlockerId: number | null = null;
+
+function recordingDraftPath(): string {
+  return path.join(app.getPath("userData"), "recording-draft.mp3");
+}
+
+function closeRecordingDraft(): void {
+  if (recordingFd !== null) fs.closeSync(recordingFd);
+  recordingFd = null;
+  if (recordingBlockerId !== null) powerSaveBlocker.stop(recordingBlockerId);
+  recordingBlockerId = null;
+}
+
+ipcMain.handle(IPC.RECORDING_START, () => {
+  closeRecordingDraft();
+  recordingFd = fs.openSync(recordingDraftPath(), "w");
+  // A laptop going to sleep mid-service would cut the recording off.
+  recordingBlockerId = powerSaveBlocker.start("prevent-app-suspension");
+});
+
+ipcMain.handle(IPC.RECORDING_APPEND, (_event, mp3: Uint8Array) => {
+  // Pieces can still be on their way just after the draft was closed.
+  if (recordingFd !== null) fs.writeFileSync(recordingFd, mp3);
+});
+
+ipcMain.handle(IPC.RECORDING_FINISH, () => closeRecordingDraft());
+
+ipcMain.handle(IPC.RECORDING_UNSAVED, () => {
+  // Asked once as the control window loads. If a draft is still open then,
+  // the page was reloaded mid-recording and nothing is feeding it any more.
+  closeRecordingDraft();
+  try {
+    const { size } = fs.statSync(recordingDraftPath());
+    return size > 0 ? { seconds: (size * 8) / (RECORDING_KBPS * 1000) } : null;
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle(IPC.RECORDING_SAVE, async () => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}-${pad(now.getMinutes())}`;
+  const options = {
+    title: "Save recording",
+    defaultPath: path.join(app.getPath("music"), `Recording ${date} ${time}.mp3`),
+    filters: [{ name: "MP3 audio", extensions: ["mp3"] }],
+  };
+  // Attached to the window so Save can't be pressed twice.
+  const result = controlWindow
+    ? await dialog.showSaveDialog(controlWindow, options)
+    : await dialog.showSaveDialog(options);
+  if (result.canceled || !result.filePath) return { saved: false, filePath: null };
+
+  // Copy, then delete: a plain rename fails when saving to a USB drive.
+  await fs.promises.copyFile(recordingDraftPath(), result.filePath);
+  await fs.promises.rm(recordingDraftPath(), { force: true });
+  return { saved: true, filePath: result.filePath };
+});
+
+ipcMain.handle(IPC.RECORDING_DISCARD, () => {
+  closeRecordingDraft();
+  fs.rmSync(recordingDraftPath(), { force: true });
 });
 
 // ---------- Background image gallery ----------
