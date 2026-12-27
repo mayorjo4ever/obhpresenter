@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { filterHymns } from "../../data/hymnSearch";
 import { Hymn } from "../../shared/types";
 import { takeLive } from "../../store/scheduleStore";
 import AddToScheduleButton from "./AddToScheduleButton";
@@ -12,18 +13,7 @@ interface Props {
 export default function HymnList({ hymns, onSelect, onDelete }: Props) {
   const [query, setQuery] = useState("");
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return hymns;
-    return hymns.filter((h) => {
-      if (h.title.toLowerCase().includes(q)) return true;
-      if ((h.scripture ?? "").toLowerCase().includes(q)) return true;
-      if (String(h.id).toLowerCase().includes(q)) return true;
-      return h.chapters.some((block) =>
-        block.verses.some((line) => line.toLowerCase().includes(q))
-      );
-    });
-  }, [hymns, query]);
+  const filtered = useMemo(() => filterHymns(hymns, query), [hymns, query]);
 
   return (
     <div className="hymn-list">

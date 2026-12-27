@@ -12,6 +12,7 @@ import {
   ProjectorState,
   WirelessStatus,
 } from "./shared/types";
+import type { RemoteCommand, RemoteSearchReply, RemoteState, RemoteStatus } from "./shared/remote";
 
 const bridge: ObhBridge = {
   openProjector: () => ipcRenderer.invoke(IPC.OPEN_PROJECTOR),
@@ -133,6 +134,25 @@ const bridge: ObhBridge = {
   prepareVoice: (): Promise<void> => ipcRenderer.invoke(IPC.VOICE_PREPARE),
   recognizeVoice: (samples: Float32Array): Promise<string> =>
     ipcRenderer.invoke(IPC.VOICE_RECOGNIZE, samples),
+
+  startRemote: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_START),
+  stopRemote: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_STOP),
+  newRemoteCode: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_NEW_CODE),
+  getRemoteStatus: (): Promise<RemoteStatus> => ipcRenderer.invoke(IPC.REMOTE_STATUS),
+  onRemotePhones: (cb: (count: number) => void) => {
+    const listener = (_event: unknown, count: number) => cb(count);
+    ipcRenderer.on(IPC.REMOTE_PHONES, listener);
+    return () => ipcRenderer.removeListener(IPC.REMOTE_PHONES, listener);
+  },
+  sendRemoteState: (state: RemoteState) => ipcRenderer.send(IPC.REMOTE_STATE, state),
+  onRemoteCommand: (cb: (phoneId: string, command: RemoteCommand) => void) => {
+    const listener = (_event: unknown, phoneId: string, command: RemoteCommand) =>
+      cb(phoneId, command);
+    ipcRenderer.on(IPC.REMOTE_COMMAND, listener);
+    return () => ipcRenderer.removeListener(IPC.REMOTE_COMMAND, listener);
+  },
+  replyToRemote: (phoneId: string, reply: RemoteSearchReply) =>
+    ipcRenderer.send(IPC.REMOTE_REPLY, phoneId, reply),
 
   discardRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_DISCARD),
 };
