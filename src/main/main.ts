@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import QRCode from "qrcode";
 import started from "electron-squirrel-startup";
+import type { VoiceVocabulary } from "../speech/commandGraph";
 import { prepareSpeech, recognizeSpeech } from "./speech";
 import {
   BackgroundGalleryState,
@@ -642,8 +643,8 @@ ipcMain.handle(IPC.VOICE_PREPARE, () => {
   prepareSpeech();
 });
 
-ipcMain.handle(IPC.VOICE_RECOGNIZE, (_event, samples: Float32Array) =>
-  recognizeSpeech(samples)
+ipcMain.handle(IPC.VOICE_RECOGNIZE, (_event, samples: Float32Array, vocabulary: VoiceVocabulary) =>
+  recognizeSpeech(samples, vocabulary)
 );
 
 // ---------- Service schedule ----------

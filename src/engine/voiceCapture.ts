@@ -6,9 +6,18 @@ const BATCH_SECONDS = 2048 / SAMPLE_RATE;
 const END_SILENCE_SECONDS = 1.2;
 const GIVE_UP_SECONDS = 6;
 const MAX_SECONDS = 12;
+/** Quieter than this all the way through, the microphone picked up nothing */
+const SILENCE = 0.003;
+
+interface CaptureOptions {
+  /** Empty string = the system's default microphone */
+  deviceId: string;
+  /** Called about 8 times a second with the loudness, 0-1 */
+  onLevel: (level: number) => void;
+}
 
 export interface VoiceCapture {
-  /** The spoken command, or null if nobody spoke */
+  /** The spoken command, or null if there was only silence */
   audio: Promise<Float32Array | null>;
   /** Stops listening now and uses what was said so far */
   finish: () => void;
@@ -22,9 +31,10 @@ function loudness(samples: Float32Array): number {
 
 /** Listens to the microphone for one spoken command, and stops by itself
  * shortly after the speaker does. */
-export async function captureVoice(): Promise<VoiceCapture> {
+export async function captureVoice(options: CaptureOptions): Promise<VoiceCapture> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
+      deviceId: options.deviceId ? { exact: options.deviceId } : undefined,
       channelCount: { ideal: 1 },
       echoCancellation: false,
       noiseSuppression: true,
@@ -50,6 +60,7 @@ export async function captureVoice(): Promise<VoiceCapture> {
 
     const batches: Float32Array[] = [];
     let heardSpeech = false;
+    let loudest = 0;
     let quietSeconds = 0;
     // The room's own noise level. It drops at once but creeps up slowly, so
     // that steady noise counts as silence and a sentence does not.
@@ -62,7 +73,7 @@ export async function captureVoice(): Promise<VoiceCapture> {
         if (finished) return;
         finished = true;
         release();
-        if (!heardSpeech) return resolve(null);
+        if (loudest < SILENCE) return resolve(null);
         const samples = new Float32Array(batches.reduce((n, b) => n + b.length, 0));
         let offset = 0;
         for (const batch of batches) {
@@ -78,6 +89,8 @@ export async function captureVoice(): Promise<VoiceCapture> {
       batches.push(batch);
 
       const level = loudness(batch);
+      loudest = Math.max(loudest, level);
+      options.onLevel(Math.min(1, level * 5));
       roomNoise = Math.min(level, roomNoise * 1.06);
       if (level > Math.max(0.008, roomNoise * 3)) {
         heardSpeech = true;

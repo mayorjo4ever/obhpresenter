@@ -11,11 +11,10 @@ import { fetchSpeechModel } from "./scripts/fetchSpeechModel";
 
 const speechModelDir = path.resolve(__dirname, "speech-model");
 
-// The engine is native code, which Vite can't bundle. The npm packages call
-// Windows "win" where Node says "win32".
-const platform = process.platform === "win32" ? "win" : process.platform;
-const speechEngineDirs = ["sherpa-onnx-node", `sherpa-onnx-${platform}-${process.arch}`].map(
-  (name) => path.resolve(__dirname, "node_modules", name)
+// The engine that runs the model: WebAssembly, so the same files work on any
+// computer. Vite bundles the rest of the package into speechWorker.js.
+const speechEngineFiles = ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"].map(
+  (name) => path.resolve(__dirname, "node_modules/onnxruntime-web/dist", name)
 );
 
 const config: ForgeConfig = {
@@ -27,7 +26,7 @@ const config: ForgeConfig = {
     icon: path.resolve(__dirname, "assets/icon"),
     // Copies the assets folder and the speech engine into the packaged app's resources dir
     // (outside the asar archive) so they're readable at runtime by path.
-    extraResource: [path.resolve(__dirname, "assets"), speechModelDir, ...speechEngineDirs],
+    extraResource: [path.resolve(__dirname, "assets"), speechModelDir, ...speechEngineFiles],
   },
   rebuildConfig: {},
   hooks: {

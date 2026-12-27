@@ -3,8 +3,8 @@
 //
 //   node scripts/checkVoice.mjs
 //
-// The engine is native code that is copied into the app separately, so only
-// the packaged app can show that nothing is missing.
+// The engine and its model are copied into the app separately, so only the
+// packaged app can show that nothing is missing.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,7 +26,9 @@ const wav = fs.readFileSync(path.join(root, "scripts", "voice-check.wav")).toStr
 const expression = `(async () => {
   const bytes = Uint8Array.from(atob("${wav}"), (c) => c.charCodeAt(0));
   const pcm = new Int16Array(bytes.buffer, 44);
-  return window.obh.recognizeVoice(Float32Array.from(pcm, (s) => s / 32768));
+  const samples = Float32Array.from(pcm, (s) => s / 32768);
+  const vocabulary = { hymnNumbers: [42], books: { John: [51, 25, 36], Acts: [26, 47, 26] } };
+  return JSON.stringify(await window.obh.recognizeVoice(samples, vocabulary));
 })()`;
 
 async function findPage() {
@@ -70,7 +72,8 @@ try {
   const { result, exceptionDetails } = await evaluate(await findPage());
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description);
   console.log(`Heard: ${result.value}`);
-  if (!/john chapter three verse sixteen/i.test(result.value)) throw new Error("Expected: John chapter three verse sixteen");
+  const { book, chapter, verse } = JSON.parse(result.value).guesses[0].command;
+  if (`${book} ${chapter}:${verse}` !== "John 3:16") throw new Error("Expected John 3:16");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

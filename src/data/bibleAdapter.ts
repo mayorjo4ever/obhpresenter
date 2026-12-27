@@ -77,14 +77,14 @@ export async function getChapterCount(book: string): Promise<number> {
   return max;
 }
 
-/** Looks up how many verses a chapter has (0 if there is no such chapter). */
-export async function getVerseCounter(): Promise<(book: string, chapter: number) => number> {
-  const last = new Map<string, number>();
+/** How many verses each chapter has, for every book. */
+export async function getVerseCounts(): Promise<Record<string, number[]>> {
+  const counts: Record<string, number[]> = {};
   for (const { book, chapter, verse } of await loadAll()) {
-    const key = `${book} ${chapter}`;
-    last.set(key, Math.max(last.get(key) ?? 0, verse));
+    const chapters = (counts[book] ??= []);
+    chapters[chapter - 1] = Math.max(chapters[chapter - 1] ?? 0, verse);
   }
-  return (book, chapter) => last.get(`${book} ${chapter}`) ?? 0;
+  return counts;
 }
 
 export interface VerseMatch {
