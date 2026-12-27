@@ -144,6 +144,12 @@ export default function ControlApp() {
   const allSongs = [...libraryHymns, ...customSongs];
 
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
+
+  function handleVoiceProblem(message: string | null) {
+    setVoiceStatus(null);
+    setVoiceProblem(message);
+  }
 
   function handleVoiceHymn(number: number) {
     const hymn = allSongs.find((h) => String(h.id) === String(number));
@@ -151,7 +157,7 @@ export default function ControlApp() {
       loadHymn(hymn);
       setVoiceStatus(`Loaded Hymn ${number}`);
     } else {
-      setVoiceStatus(`No hymn numbered ${number}`);
+      setVoiceProblem(`No hymn numbered ${number}`);
     }
   }
 
@@ -162,7 +168,7 @@ export default function ControlApp() {
         : await getChapterVerses(book, chapter);
 
     if (verses.length === 0) {
-      setVoiceStatus(`Couldn't find ${book} ${chapter}${verse !== null ? `:${verse}` : ""}`);
+      setVoiceProblem(`Couldn't find ${book} ${chapter}${verse !== null ? `:${verse}` : ""}`);
       return;
     }
 
@@ -193,10 +199,21 @@ export default function ControlApp() {
           </div>
         </div>
         <div className="header-actions">
-          {voiceStatus && <span className="voice-heard">{voiceStatus}</span>}
+          {voiceProblem ? (
+            <span className="voice-heard voice-heard-miss" title={voiceProblem} role="status">
+              {voiceProblem}
+            </span>
+          ) : (
+            voiceStatus && (
+              <span className="voice-heard" role="status">
+                {voiceStatus}
+              </span>
+            )
+          )}
           <VoiceCommandButton
             onHymnCommand={handleVoiceHymn}
             onBibleCommand={handleVoiceBible}
+            onProblem={handleVoiceProblem}
           />
           <RecorderButton onClick={() => setShowRecorder(true)} />
           <span className="header-separator" />

@@ -7,6 +7,16 @@ import { MakerDeb } from "@electron-forge/maker-deb";
 import { VitePlugin } from "@electron-forge/plugin-vite";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
+import { fetchSpeechModel } from "./scripts/fetchSpeechModel";
+
+const speechModelDir = path.resolve(__dirname, "speech-model");
+
+// The engine is native code, which Vite can't bundle. The npm packages call
+// Windows "win" where Node says "win32".
+const platform = process.platform === "win32" ? "win" : process.platform;
+const speechEngineDirs = ["sherpa-onnx-node", `sherpa-onnx-${platform}-${process.arch}`].map(
+  (name) => path.resolve(__dirname, "node_modules", name)
+);
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -15,11 +25,14 @@ const config: ForgeConfig = {
     // and .icns on macOS automatically. Linux ignores this option; the
     // window icon there comes from main.ts's BrowserWindow icon instead.
     icon: path.resolve(__dirname, "assets/icon"),
-    // Copies the assets folder into the packaged app's resources dir
-    // (outside the asar archive) so it's readable at runtime by path.
-    extraResource: [path.resolve(__dirname, "assets")],
+    // Copies the assets folder and the speech engine into the packaged app's resources dir
+    // (outside the asar archive) so they're readable at runtime by path.
+    extraResource: [path.resolve(__dirname, "assets"), speechModelDir, ...speechEngineDirs],
   },
   rebuildConfig: {},
+  hooks: {
+    generateAssets: () => fetchSpeechModel(speechModelDir),
+  },
   makers: [
     new MakerSquirrel({}),
     new MakerZIP({}, ["darwin", "linux", "win32"]),
@@ -31,6 +44,11 @@ const config: ForgeConfig = {
       build: [
         {
           entry: "src/main/main.ts",
+          config: "vite.main.config.ts",
+          target: "main",
+        },
+        {
+          entry: "src/main/speechWorker.ts",
           config: "vite.main.config.ts",
           target: "main",
         },

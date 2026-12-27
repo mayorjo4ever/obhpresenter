@@ -1317,6 +1317,7 @@ button, input, select, textarea {
 }
 
 .voice-heard-miss {
+  max-width: 400px;
   color: var(--live);
 }
 
