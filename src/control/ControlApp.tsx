@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Hymn } from "../shared/types";
 import { usePresentationStore } from "../store/presentationStore";
+import { useRecorderStore } from "../store/recorderStore";
 import { getChapterVerses, getVerses } from "../data/bibleAdapter";
 import HymnList from "./components/HymnList";
 import LivePreview from "./components/LivePreview";
@@ -14,6 +15,8 @@ import BackgroundModal from "./components/BackgroundModal";
 import FontModal from "./components/FontModal";
 import AboutModal from "./components/AboutModal";
 import DisplayModal from "./components/DisplayModal";
+import RecorderButton from "./components/RecorderButton";
+import RecorderModal from "./components/RecorderModal";
 import VoiceCommandButton from "./components/VoiceCommandButton";
 import hymnsData from "../data/hymns.json";
 import iconUrl from "../../assets/icon.png";
@@ -35,6 +38,7 @@ export default function ControlApp() {
   const [showAbout, setShowAbout] = useState(false);
   const [showDisplays, setShowDisplays] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showRecorder, setShowRecorder] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>("hymns");
   const loadHymn = usePresentationStore((s) => s.loadHymn);
   const loadItem = usePresentationStore((s) => s.loadItem);
@@ -64,6 +68,10 @@ export default function ControlApp() {
     window.obh?.loadFontColor().then((color) => {
       if (color) usePresentationStore.getState().setFontColor(color);
     });
+  }, []);
+
+  useEffect(() => {
+    void useRecorderStore.getState().restoreUnsaved();
   }, []);
 
   useEffect(() => {
@@ -164,6 +172,7 @@ export default function ControlApp() {
             onHymnCommand={handleVoiceHymn}
             onBibleCommand={handleVoiceBible}
           />
+          <RecorderButton onClick={() => setShowRecorder(true)} />
           <button className="btn" onClick={() => setShowBackground(true)}>
             Background
           </button>
@@ -263,6 +272,8 @@ export default function ControlApp() {
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
 
       {showDisplays && <DisplayModal onClose={() => setShowDisplays(false)} />}
+
+      {showRecorder && <RecorderModal onClose={() => setShowRecorder(false)} />}
 
       {showHistory && <HistoryModal onClose={() => setShowHistory(false)} />}
     </div>

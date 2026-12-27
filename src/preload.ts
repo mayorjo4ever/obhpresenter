@@ -112,6 +112,16 @@ const bridge: ObhBridge = {
   exportLog: (): Promise<{ saved: boolean; filePath: string | null }> =>
     ipcRenderer.invoke(IPC.LOG_EXPORT),
   clearLog: (): Promise<LogEntry[]> => ipcRenderer.invoke(IPC.LOG_CLEAR),
+
+  startRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_START),
+  appendRecording: (mp3: Uint8Array): Promise<void> =>
+    ipcRenderer.invoke(IPC.RECORDING_APPEND, mp3),
+  finishRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_FINISH),
+  getUnsavedRecording: (): Promise<{ seconds: number } | null> =>
+    ipcRenderer.invoke(IPC.RECORDING_UNSAVED),
+  saveRecording: (): Promise<{ saved: boolean; filePath: string | null }> =>
+    ipcRenderer.invoke(IPC.RECORDING_SAVE),
+  discardRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_DISCARD),
 };
 
 contextBridge.exposeInMainWorld("obh", bridge);

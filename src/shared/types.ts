@@ -198,7 +198,17 @@ export const IPC = {
   LOG_APPEND: "log:append",
   LOG_EXPORT: "log:export",
   LOG_CLEAR: "log:clear",
+  RECORDING_START: "recording:start",
+  RECORDING_APPEND: "recording:append",
+  RECORDING_FINISH: "recording:finish",
+  RECORDING_UNSAVED: "recording:unsaved",
+  RECORDING_SAVE: "recording:save",
+  RECORDING_DISCARD: "recording:discard",
 } as const;
+
+/** Constant MP3 bitrate, so a file's length follows from its size.
+ * One hour is about 58 MB. */
+export const RECORDING_KBPS = 128;
 
 export interface ImportedFile {
   filename: string;
@@ -321,6 +331,17 @@ export interface ObhBridge {
   appendLog: (entry: { type: LogEntry["type"]; title: string }) => void;
   exportLog: () => Promise<{ saved: boolean; filePath: string | null }>;
   clearLog: () => Promise<LogEntry[]>;
+
+  /** Sound recorder. MP3 data is written to a draft file as it is encoded,
+   * so an unsaved recording survives a crash or an accidental close. */
+  startRecording: () => Promise<void>;
+  appendRecording: (mp3: Uint8Array) => Promise<void>;
+  finishRecording: () => Promise<void>;
+  /** The draft left over from an earlier run, if there is one */
+  getUnsavedRecording: () => Promise<{ seconds: number } | null>;
+  /** Asks where to save the finished draft, then moves it there */
+  saveRecording: () => Promise<{ saved: boolean; filePath: string | null }>;
+  discardRecording: () => Promise<void>;
 }
 
 declare global {
