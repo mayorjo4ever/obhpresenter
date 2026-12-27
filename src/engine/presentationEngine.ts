@@ -164,7 +164,7 @@ export function buildHymnItem(
   };
 }
 
-function bibleTitle(reference: BibleReference): string {
+export function bibleTitle(reference: BibleReference): string {
   const { book, chapter, startVerse, endVerse } = reference;
   const range = endVerse !== startVerse ? `${startVerse}-${endVerse}` : startVerse;
   return `${abbreviateBook(book)} ${chapter}:${range}`;

@@ -1,0 +1,415 @@
+/* Phone remote. Dark only: it is held up in a dimmed church. Colours match
+   control.css. */
+:root {
+  color-scheme: dark;
+  --page: #0a0e18;
+  --surface: #172037;
+  --surface-raised: #202b46;
+  --border: #29344f;
+  --text: #ede6d3;
+  --text-dim: #a0a9bf;
+  --gold: #c9a227;
+  --gold-bright: #e3c05a;
+  --live: #c9433a;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  /* Quick taps on Next must not zoom the page. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled) {
+  background: var(--surface-raised);
+}
+
+button:disabled {
+  opacity: 0.4;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.remote {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.remote-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.remote-header h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--surface-raised);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tag-live {
+  background: var(--live);
+  color: #fff;
+}
+
+.tag-ready {
+  background: var(--gold);
+  color: #14100a;
+}
+
+.remote-lost {
+  margin: 0;
+  padding: 10px 16px;
+  background: #5a2320;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.remote-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.remote-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 15px;
+}
+
+.remote-tabs button.active {
+  border-bottom-color: var(--gold);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.remote-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+}
+
+.remote-main[inert],
+.remote-footer[inert] {
+  opacity: 0.45;
+}
+
+.remote-empty,
+.preview-note {
+  margin: 0 0 12px;
+  color: var(--text-dim);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.remote-empty {
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.live-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  /* Stays in reach however far the slides have scrolled. */
+  position: sticky;
+  top: -12px;
+  margin: -12px -16px 0;
+  padding: 12px 16px;
+  background: var(--page);
+}
+
+.live-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.live-tools button.is-on {
+  background: var(--live);
+  border-color: var(--live);
+  color: #fff;
+}
+
+.slides,
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slide {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.slide.active {
+  background: #402f16;
+  border-color: var(--gold);
+  font-size: 19px;
+}
+
+.slide-label {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.slide.active .slide-label {
+  color: var(--gold-bright);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 16px;
+}
+
+.row.is-ready {
+  border-color: var(--gold);
+}
+
+.row > svg {
+  color: var(--gold-bright);
+}
+
+.row-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.row-note {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+/* 16px or more, or iPhones zoom in when the box is tapped. */
+.find input,
+.code-screen input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+}
+
+.find input {
+  margin-bottom: 12px;
+}
+
+.find input::placeholder {
+  color: var(--text-dim);
+}
+
+.remote-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border);
+  background: #10182a;
+}
+
+.up-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.up-next > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.up-next-label {
+  display: block;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.up-next-title {
+  display: block;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.go-live {
+  min-height: 48px;
+  padding: 0 20px;
+  border: none;
+  background: var(--live);
+  color: #fff;
+  font-weight: 600;
+}
+
+.go-live:active:not(:disabled) {
+  background: #a8352d;
+}
+
+.transport {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+}
+
+.transport button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.transport svg {
+  font-size: 26px;
+}
+
+.transport .transport-next {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #14100a;
+}
+
+.transport .transport-next:active:not(:disabled) {
+  background: var(--gold-bright);
+}
+
+.code-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 15vh 24px 24px;
+  line-height: 1.5;
+}
+
+.code-screen h1 {
+  margin: 0;
+  color: var(--gold-bright);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+}
+
+.code-screen input {
+  font-size: 30px;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.code-screen p {
+  margin: 0;
+  color: #f0a29c;
+}
+
+.code-screen .go-live {
+  background: var(--gold);
+  color: #14100a;
+}

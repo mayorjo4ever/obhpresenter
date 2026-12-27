@@ -6,6 +6,8 @@ import type { VoiceResult } from "../speech/recognizer";
  * and projector renderer. No Electron or React imports allowed here.
  */
 
+import type { RemoteCommand, RemoteSearchReply, RemoteState, RemoteStatus } from "./remote";
+
 // ---------- Content (source data) ----------
 
 export interface HymnBlock {
@@ -243,6 +245,14 @@ export const IPC = {
   RECORDING_DISCARD: "recording:discard",
   VOICE_PREPARE: "voice:prepare",
   VOICE_RECOGNIZE: "voice:recognize",
+  REMOTE_START: "remote:start",
+  REMOTE_STOP: "remote:stop",
+  REMOTE_NEW_CODE: "remote:new-code",
+  REMOTE_STATUS: "remote:status",
+  REMOTE_PHONES: "remote:phones",
+  REMOTE_STATE: "remote:state",
+  REMOTE_COMMAND: "remote:command",
+  REMOTE_REPLY: "remote:reply",
 } as const;
 
 /** Constant MP3 bitrate, so a file's length follows from its size.
@@ -395,6 +405,18 @@ export interface ObhBridge {
     samples: Float32Array,
     vocabulary: VoiceVocabulary
   ) => Promise<VoiceResult>;
+
+  /** Phone remote: a phone on the same WiFi controls the slides from its
+   * browser. */
+  startRemote: () => Promise<RemoteStatus>;
+  stopRemote: () => Promise<RemoteStatus>;
+  /** Disconnects every phone; they need the new code to come back. */
+  newRemoteCode: () => Promise<RemoteStatus>;
+  getRemoteStatus: () => Promise<RemoteStatus>;
+  onRemotePhones: (cb: (count: number) => void) => () => void;
+  sendRemoteState: (state: RemoteState) => void;
+  onRemoteCommand: (cb: (phoneId: string, command: RemoteCommand) => void) => () => void;
+  replyToRemote: (phoneId: string, reply: RemoteSearchReply) => void;
 }
 
 declare global {

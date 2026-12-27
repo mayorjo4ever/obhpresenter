@@ -13,13 +13,14 @@ import {
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import QRCode from "qrcode";
 import started from "electron-squirrel-startup";
 import type { VoiceVocabulary } from "../speech/commandGraph";
+import { getLanAddresses } from "./lan";
+import { newRemoteCode, RemoteHub } from "./remote";
 import { prepareSpeech, recognizeSpeech } from "./speech";
 import {
   BackgroundGalleryState,
@@ -36,6 +37,13 @@ import {
   RECORDING_KBPS,
   WirelessStatus,
 } from "../shared/types";
+import {
+  REMOTE_CODE_LENGTH,
+  REMOTE_OFF,
+  RemoteSearchReply,
+  RemoteState,
+  RemoteStatus,
+} from "../shared/remote";
 
 if (started) {
   app.quit();
@@ -104,6 +112,8 @@ interface AppSettings {
   selectedDisplayId: number | null;
   fontFamily: string;
   fontColor: string;
+  /** Kept between services, so a phone only has to be paired once. */
+  remoteCode: string | null;
 }
 
 function settingsPath(): string {
@@ -120,6 +130,10 @@ function readSettings(): AppSettings {
       selectedDisplayId: parsed.selectedDisplayId ?? null,
       fontFamily: typeof parsed.fontFamily === "string" ? parsed.fontFamily : "Georgia",
       fontColor: typeof parsed.fontColor === "string" ? parsed.fontColor : "#ffffff",
+      remoteCode:
+        typeof parsed.remoteCode === "string" && parsed.remoteCode.length === REMOTE_CODE_LENGTH
+          ? parsed.remoteCode
+          : null,
     };
   } catch {
     return {
@@ -128,6 +142,7 @@ function readSettings(): AppSettings {
       selectedDisplayId: null,
       fontFamily: "Georgia",
       fontColor: "#ffffff",
+      remoteCode: null,
     };
   }
 }
@@ -858,8 +873,11 @@ ipcMain.handle(IPC.SCREEN_USE, (_event, id: number) => {
 // pairing step.
 
 const wsClients = new Set<WebSocket>();
+const wsServer = new WebSocketServer({ noServer: true });
+/** One server for both network projection and the phone remote. It runs while
+ * either of them is on. */
 let httpServer: http.Server | null = null;
-let wsServer: WebSocketServer | null = null;
+let serverStarting: Promise<string | null> | null = null;
 let wirelessStatus: WirelessStatus = { running: false, url: null, qrDataUrl: null };
 const WIRELESS_PORT = 5959;
 
@@ -892,16 +910,6 @@ function mimeType(filePath: string): string {
     ".m4v": "video/x-m4v",
   };
   return map[ext] ?? "application/octet-stream";
-}
-
-function getLanAddress(): string | null {
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const iface of nets[name] ?? []) {
-      if (iface.family === "IPv4" && !iface.internal) return iface.address;
-    }
-  }
-  return null;
 }
 
 /** Streams a local media file to a wireless (remote browser) client, with
@@ -942,126 +950,156 @@ function serveMediaFile(
   });
 }
 
-async function startWirelessServer(): Promise<WirelessStatus> {
-  if (httpServer) return wirelessStatus;
-
-  // In dev (`npm start`), the projector page is served live by Vite's own
-  // dev server (e.g. http://localhost:5174) rather than written to disk —
-  // there's nothing at projectorDistDir() until `npm run make` runs. So
-  // that a developer can test wireless projection without packaging first,
-  // proxy every request through to the dev server instead of reading
-  // static files, whenever PROJECTOR_WINDOW_VITE_DEV_SERVER_URL is set.
-  // In a packaged app that constant is undefined, so this falls through
-  // to the normal static-file path below.
+function handleNetworkRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+  // In dev (`npm start`), the pages are served live by Vite's own dev server
+  // (e.g. http://localhost:5174) rather than written to disk. Our server is
+  // the only one reachable on the LAN, so it relays requests there. In a
+  // packaged app the constant is undefined and the built files are read.
   const devServerUrl = PROJECTOR_WINDOW_VITE_DEV_SERVER_URL;
   const distDir = projectorDistDir();
 
-  if (!devServerUrl && !fs.existsSync(path.join(distDir, "projector.html"))) {
+  let reqPath: string;
+  try {
+    reqPath = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  } catch {
+    res.writeHead(400);
+    res.end();
+    return;
+  }
+
+  if (reqPath === "/" && !wirelessStatus.running) {
+    res.writeHead(302, { Location: "/remote" });
+    res.end();
+    return;
+  }
+  if (reqPath === "/") reqPath = "/projector.html";
+  if (reqPath === "/remote" || reqPath === "/remote/") reqPath = "/remote.html";
+
+  // Media files (images/videos the operator added) live wherever the
+  // operator's own files are on disk — never part of the Vite bundle
+  // or dist dir — so this is handled before the dev-proxy/static-file
+  // branches below, in both dev and packaged modes alike.
+  if (reqPath.startsWith("/media/")) {
+    const id = reqPath.slice("/media/".length);
+    const item = wirelessStatus.running && readMediaLibrary().find((m) => m.id === id);
+    if (!item) {
+      res.writeHead(404);
+      res.end("Not found");
+      return;
+    }
+    serveMediaFile(req, res, item.filePath);
+    return;
+  }
+
+  if (devServerUrl) {
+    const target = new URL(reqPath, devServerUrl);
+    const proxyReq = http.request(
+      target,
+      { method: req.method, headers: req.headers },
+      (proxyRes) => {
+        res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+        proxyRes.pipe(res);
+      }
+    );
+    proxyReq.on("error", () => {
+      res.writeHead(502);
+      res.end("Dev server unreachable — is `npm start` still running?");
+    });
+    req.pipe(proxyReq);
+    return;
+  }
+
+  const filePath = path.join(distDir, reqPath);
+  if (!filePath.startsWith(distDir + path.sep)) {
+    res.writeHead(403);
+    res.end();
+    return;
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404);
+      res.end("Not found");
+      return;
+    }
+    res.writeHead(200, { "Content-Type": mimeType(filePath) });
+    res.end(data);
+  });
+}
+
+wsServer.on("connection", (ws) => {
+  wsClients.add(ws);
+  ws.send(JSON.stringify({ type: "state", payload: lastState }));
+  ws.send(JSON.stringify({ type: "background", payload: lastBackground }));
+  ws.send(JSON.stringify({ type: "font", payload: lastFont }));
+  ws.send(JSON.stringify({ type: "font-color", payload: lastFontColor }));
+  ws.on("error", () => ws.terminate());
+  ws.on("close", () => wsClients.delete(ws));
+});
+
+/** Resolves to a message for the operator if it couldn't start, else null. */
+function startNetworkServer(): Promise<string | null> {
+  if (httpServer) return Promise.resolve(null);
+  serverStarting ??= new Promise<string | null>((resolve) => {
+    const server = http.createServer(handleNetworkRequest);
+    server.on("upgrade", (req, socket, head) => {
+      const reqPath = (req.url ?? "").split("?")[0];
+      const target =
+        reqPath === "/ws" && wirelessStatus.running
+          ? wsServer
+          : reqPath === "/remote-ws" && remoteHub.running
+            ? remoteHub.sockets
+            : null;
+      if (!target) {
+        socket.destroy();
+        return;
+      }
+      target.handleUpgrade(req, socket, head, (ws) => target.emit("connection", ws, req));
+    });
+    server.on("error", () => resolve("Could not start the server (port may be in use)."));
+    server.listen(WIRELESS_PORT, "0.0.0.0", () => {
+      httpServer = server;
+      resolve(null);
+    });
+  }).finally(() => {
+    serverStarting = null;
+  });
+  return serverStarting;
+}
+
+function stopNetworkServerIfUnused(): void {
+  if (wirelessStatus.running || remoteHub.running) return;
+  httpServer?.close();
+  httpServer = null;
+}
+
+async function startWirelessServer(): Promise<WirelessStatus> {
+  if (wirelessStatus.running) return wirelessStatus;
+  const off = { running: false, url: null, qrDataUrl: null };
+
+  if (
+    !PROJECTOR_WINDOW_VITE_DEV_SERVER_URL &&
+    !fs.existsSync(path.join(projectorDistDir(), "projector.html"))
+  ) {
     return {
-      running: false,
-      url: null,
-      qrDataUrl: null,
+      ...off,
       error: "Build the app first (npm run make) — network projection needs the packaged files.",
     };
   }
 
-  const ip = getLanAddress();
-  if (!ip) {
-    return { running: false, url: null, qrDataUrl: null, error: "No WiFi/LAN network detected." };
-  }
+  const [ip] = getLanAddresses();
+  if (!ip) return { ...off, error: "No WiFi/LAN network detected." };
 
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      let reqPath = (req.url ?? "/").split("?")[0];
-      if (reqPath === "/") reqPath = "/projector.html";
-
-      // Media files (images/videos the operator added) live wherever the
-      // operator's own files are on disk — never part of the Vite bundle
-      // or dist dir — so this is handled before the dev-proxy/static-file
-      // branches below, in both dev and packaged modes alike.
-      if (reqPath.startsWith("/media/")) {
-        const id = decodeURIComponent(reqPath.slice("/media/".length));
-        const item = readMediaLibrary().find((m) => m.id === id);
-        if (!item) {
-          res.writeHead(404);
-          res.end("Not found");
-          return;
-        }
-        serveMediaFile(req, res, item.filePath);
-        return;
-      }
-
-      if (devServerUrl) {
-        // Dev mode: our server is the only thing reachable on the LAN
-        // (Vite's dev server only listens on localhost), so relay the
-        // request to it and stream the response straight back through.
-        const target = new URL(reqPath, devServerUrl);
-        const proxyReq = http.request(
-          target,
-          { method: req.method, headers: req.headers },
-          (proxyRes) => {
-            res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
-            proxyRes.pipe(res);
-          }
-        );
-        proxyReq.on("error", () => {
-          res.writeHead(502);
-          res.end("Dev server unreachable — is `npm start` still running?");
-        });
-        req.pipe(proxyReq);
-        return;
-      }
-
-      const filePath = path.join(distDir, decodeURIComponent(reqPath));
-      if (!filePath.startsWith(distDir)) {
-        res.writeHead(403);
-        res.end();
-        return;
-      }
-      fs.readFile(filePath, (err, data) => {
-        if (err) {
-          res.writeHead(404);
-          res.end("Not found");
-          return;
-        }
-        res.writeHead(200, { "Content-Type": mimeType(filePath) });
-        res.end(data);
-      });
-    });
-
-    const sockets = new WebSocketServer({ server, path: "/ws" });
-    sockets.on("connection", (ws) => {
-      wsClients.add(ws);
-      ws.send(JSON.stringify({ type: "state", payload: lastState }));
-      ws.send(JSON.stringify({ type: "background", payload: lastBackground }));
-      ws.send(JSON.stringify({ type: "font", payload: lastFont }));
-      ws.send(JSON.stringify({ type: "font-color", payload: lastFontColor }));
-      ws.on("close", () => wsClients.delete(ws));
-    });
-
-    server.on("error", () => {
-      resolve({ running: false, url: null, qrDataUrl: null, error: "Could not start the server (port may be in use)." });
-    });
-
-    server.listen(WIRELESS_PORT, "0.0.0.0", () => {
-      httpServer = server;
-      wsServer = sockets;
-      const url = `http://${ip}:${WIRELESS_PORT}`;
-      QRCode.toDataURL(url).then((qrDataUrl) => {
-        resolve({ running: true, url, qrDataUrl });
-      });
-    });
-  });
+  const error = await startNetworkServer();
+  if (error) return { ...off, error };
+  const url = `http://${ip}:${WIRELESS_PORT}`;
+  return { running: true, url, qrDataUrl: await QRCode.toDataURL(url) };
 }
 
-function stopWirelessServer(): WirelessStatus {
+function stopWirelessServer(): void {
   wsClients.forEach((c) => c.close());
   wsClients.clear();
-  wsServer?.close();
-  httpServer?.close();
-  httpServer = null;
-  wsServer = null;
-  return { running: false, url: null, qrDataUrl: null };
+  wirelessStatus = { running: false, url: null, qrDataUrl: null };
+  stopNetworkServerIfUnused();
 }
 
 ipcMain.handle(IPC.WIRELESS_START, async () => {
@@ -1070,11 +1108,85 @@ ipcMain.handle(IPC.WIRELESS_START, async () => {
 });
 
 ipcMain.handle(IPC.WIRELESS_STOP, () => {
-  wirelessStatus = stopWirelessServer();
+  stopWirelessServer();
   return wirelessStatus;
 });
 
 ipcMain.handle(IPC.WIRELESS_STATUS, () => wirelessStatus);
+
+// ---------- Phone remote ----------
+// A phone on the same WiFi opens /remote in its browser and controls the
+// slides from there. Its commands go to the control window, which owns the
+// slides and the schedule, and which sends back what the phone should show.
+
+function sendToControl(channel: string, ...args: unknown[]): void {
+  if (controlWindow && !controlWindow.isDestroyed()) {
+    controlWindow.webContents.send(channel, ...args);
+  }
+}
+
+const remoteHub = new RemoteHub(
+  (phoneId, command) => sendToControl(IPC.REMOTE_COMMAND, phoneId, command),
+  () => sendToControl(IPC.REMOTE_PHONES, remoteHub.phoneCount)
+);
+
+function remoteCode(): string {
+  const settings = readSettings();
+  if (settings.remoteCode) return settings.remoteCode;
+  const code = newRemoteCode();
+  writeSettings({ ...settings, remoteCode: code });
+  return code;
+}
+
+/** Worked out afresh each time, since the address changes with the WiFi. */
+async function remoteStatus(): Promise<RemoteStatus> {
+  if (!remoteHub.running) return REMOTE_OFF;
+  const code = remoteCode();
+  const [url, ...otherUrls] = getLanAddresses().map(
+    (ip) => `http://${ip}:${WIRELESS_PORT}/remote`
+  );
+  return {
+    running: true,
+    url: url ?? null,
+    otherUrls,
+    code,
+    qrDataUrl: url ? await QRCode.toDataURL(`${url}#${code}`, { width: 360, margin: 1 }) : null,
+    phones: remoteHub.phoneCount,
+    error: url ? undefined : "This computer isn't connected to a WiFi network.",
+  };
+}
+
+ipcMain.handle(IPC.REMOTE_START, async () => {
+  if (!remoteHub.running) {
+    if (getLanAddresses().length === 0) {
+      return { ...REMOTE_OFF, error: "Connect this computer to the WiFi first, then try again." };
+    }
+    const error = await startNetworkServer();
+    if (error) return { ...REMOTE_OFF, error };
+    remoteHub.start(remoteCode());
+  }
+  return remoteStatus();
+});
+
+ipcMain.handle(IPC.REMOTE_STOP, () => {
+  remoteHub.stop();
+  stopNetworkServerIfUnused();
+  return REMOTE_OFF;
+});
+
+ipcMain.handle(IPC.REMOTE_NEW_CODE, () => {
+  writeSettings({ ...readSettings(), remoteCode: newRemoteCode() });
+  if (remoteHub.running) remoteHub.start(remoteCode());
+  return remoteStatus();
+});
+
+ipcMain.handle(IPC.REMOTE_STATUS, () => remoteStatus());
+
+ipcMain.on(IPC.REMOTE_STATE, (_event, state: RemoteState) => remoteHub.setState(state));
+
+ipcMain.on(IPC.REMOTE_REPLY, (_event, phoneId: string, reply: RemoteSearchReply) =>
+  remoteHub.reply(phoneId, reply)
+);
 
 // ---------- App lifecycle ----------
 
@@ -1120,6 +1232,7 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
+  remoteHub.stop();
   stopWirelessServer();
   if (process.platform !== "darwin") app.quit();
 });

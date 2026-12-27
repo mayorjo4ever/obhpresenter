@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FiCast,
   FiClock,
@@ -8,6 +8,7 @@ import {
   FiMenu,
   FiMonitor,
   FiMoon,
+  FiSmartphone,
   FiSun,
   FiType,
 } from "react-icons/fi";
@@ -34,10 +35,12 @@ import AboutModal from "./components/AboutModal";
 import DisplayModal from "./components/DisplayModal";
 import RecorderButton from "./components/RecorderButton";
 import RecorderModal from "./components/RecorderModal";
+import RemoteModal from "./components/RemoteModal";
 import VoiceCommandButton from "./components/VoiceCommandButton";
 import hymnsData from "../data/hymns.json";
 import iconUrl from "../../assets/icon.png";
 import { buildBibleItem } from "../engine/presentationEngine";
+import { startRemoteControl } from "./remoteControl";
 
 const libraryHymns: Hymn[] = (hymnsData as { hymns: Hymn[] }).hymns.map((h) => ({
   ...h,
@@ -56,6 +59,7 @@ export default function ControlApp() {
   const [showDisplays, setShowDisplays] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showRecorder, setShowRecorder] = useState(false);
+  const [showRemote, setShowRemote] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>("hymns");
   const loadHymn = usePresentationStore((s) => s.loadHymn);
   const loadItem = usePresentationStore((s) => s.loadItem);
@@ -144,6 +148,12 @@ export default function ControlApp() {
   const setSplitLongVerses = usePresentationStore((s) => s.setSplitLongVerses);
   const allSongs = [...libraryHymns, ...customSongs];
 
+  const allSongsRef = useRef(allSongs);
+  useEffect(() => {
+    allSongsRef.current = allSongs;
+  });
+  useEffect(() => startRemoteControl(() => allSongsRef.current), []);
+
   /** Voice only offers hymns and scriptures that exist. */
   async function handleVoiceCommand(command: VoiceCommand) {
     if (command.type === "hymn") {
@@ -212,6 +222,11 @@ export default function ControlApp() {
             label="Menu"
             icon={<FiMenu aria-hidden="true" />}
             items={[
+              {
+                label: "Phone remote",
+                icon: <FiSmartphone aria-hidden="true" />,
+                onSelect: () => setShowRemote(true),
+              },
               {
                 label: "Displays and wireless",
                 icon: <FiCast aria-hidden="true" />,
@@ -319,6 +334,8 @@ export default function ControlApp() {
       {showDisplays && <DisplayModal onClose={() => setShowDisplays(false)} />}
 
       {showRecorder && <RecorderModal onClose={() => setShowRecorder(false)} />}
+
+      {showRemote && <RemoteModal onClose={() => setShowRemote(false)} />}
 
       {showHistory && <HistoryModal onClose={() => setShowHistory(false)} />}
     </div>

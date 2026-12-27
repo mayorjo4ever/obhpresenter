@@ -1287,6 +1287,50 @@ button, input, select, textarea {
   word-break: break-all;
 }
 
+/* Phone remote */
+.remote-pairing {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: var(--navy-800);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.remote-pairing img {
+  width: 180px;
+  height: 180px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.remote-pairing p {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.remote-pairing .remote-url,
+.remote-pairing .remote-code {
+  color: var(--gold-text-bright);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.remote-pairing .remote-code {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+
+.remote-phones {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* Voice command */
 .btn-voice {
   display: flex;
