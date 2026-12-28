@@ -26,6 +26,9 @@ jobs:
       - name: Check that voice commands work in the built app
         run: node scripts/checkVoice.mjs
 
+      - name: Check that the installer installs, also over a running copy
+        run: ./scripts/checkInstaller.ps1
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
