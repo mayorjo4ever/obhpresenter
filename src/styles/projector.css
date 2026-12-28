@@ -67,26 +67,34 @@ html, body, #root {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
 }
 
+/* The reference (hymn title / Bible passage) and the slide label. Sized from
+ * the screen rather than in fixed pixels, so they read the same from the back
+ * of the room on any projector. Each one, plate included, fits in the 9vh
+ * left free above and below .projector-fit-container, so it never covers the
+ * main text. The dark plate keeps the gold readable on any background. */
+.projector-heading,
 .projector-label {
   position: absolute;
-  bottom: 28px;
-  right: 40px;
-  color: rgba(224, 191, 102, 0.7);
+  max-width: 94vw;
+  padding: 0.12em 0.5em;
+  border-radius: 0.2em;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffd966;
   font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: 16px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  font-size: max(18px, min(4.8vh, 3.2vw));
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .projector-heading {
-  position: absolute;
-  top: 24px;
-  left: 40px;
-  color: rgba(224, 191, 102, 0.75);
-  font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: 16px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  top: 1.2vh;
+  left: 2vw;
+}
+
+.projector-label {
+  bottom: 1.2vh;
+  right: 2vw;
 }
