@@ -253,6 +253,46 @@ ol {
   font-size: 16px;
 }
 
+.row-line {
+  display: flex;
+  gap: 8px;
+}
+
+.row-line .row {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+/* Titles stay readable while the rows themselves can't be tapped. */
+.is-editing .row:disabled {
+  opacity: 1;
+}
+
+.row-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.row-tool.is-added {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #14100a;
+}
+
+.edit-schedule {
+  display: block;
+  min-height: 44px;
+  margin: 0 0 10px auto;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
 .row.is-ready {
   border-color: var(--gold);
 }
