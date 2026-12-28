@@ -1,8 +1,11 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import {
   FiBook,
+  FiCheck,
+  FiChevronDown,
   FiChevronLeft,
   FiChevronRight,
+  FiChevronUp,
   FiEye,
   FiEyeOff,
   FiFileText,
@@ -10,10 +13,12 @@ import {
   FiLayers,
   FiList,
   FiMusic,
+  FiPlus,
   FiSearch,
   FiSquare,
+  FiX,
 } from "react-icons/fi";
-import { REMOTE_CODE_LENGTH, RemoteItem, RemoteState } from "../shared/remote";
+import { REMOTE_CODE_LENGTH, RemoteItem, RemoteState, RemoteTarget } from "../shared/remote";
 import { connectWithCode, send, useRemoteStore } from "./connection";
 
 type Tab = "slides" | "schedule" | "find";
@@ -237,36 +242,100 @@ function EndLiveButton() {
 const TYPE_ICONS = { hymn: FiMusic, bible: FiBook, note: FiFileText, media: FiFilm };
 
 function ScheduleTab({ state }: { state: RemoteState }) {
+  const [editing, setEditing] = useState(false);
+
   if (state.schedule.length === 0) {
     return (
       <p className="remote-empty">
-        The service schedule is empty. Add to it on the computer, or use Find.
+        The service schedule is empty. Press + beside a hymn or scripture in Find to add it.
       </p>
     );
   }
+  const last = state.schedule.length - 1;
   return (
-    <ol className="rows">
-      {state.schedule.map((entry) => {
-        const Icon = TYPE_ICONS[entry.type];
-        const isLive = entry.id === state.liveEntryId;
-        const isReady = !isLive && entry.id === state.previewEntryId;
-        return (
-          <li key={entry.id}>
-            <button
-              className={isReady ? "row is-ready" : "row"}
-              disabled={entry.missing}
-              onClick={() => send({ type: "previewEntry", entryId: entry.id })}
-            >
-              <Icon aria-hidden="true" />
-              <span className="row-title">{entry.title}</span>
-              {entry.missing && <span className="row-note">File missing</span>}
-              {isLive && <span className="tag tag-live">Live</span>}
-              {isReady && <span className="tag tag-ready">Ready</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <button
+        className="edit-schedule"
+        aria-pressed={editing}
+        onClick={() => setEditing(!editing)}
+      >
+        {editing ? "Done" : "Edit schedule"}
+      </button>
+      <ol className={editing ? "rows is-editing" : "rows"}>
+        {state.schedule.map((entry, i) => {
+          const Icon = TYPE_ICONS[entry.type];
+          const isLive = entry.id === state.liveEntryId;
+          const isReady = !isLive && entry.id === state.previewEntryId;
+          return (
+            <li key={entry.id} className="row-line">
+              <button
+                className={isReady ? "row is-ready" : "row"}
+                disabled={entry.missing || editing}
+                onClick={() => send({ type: "previewEntry", entryId: entry.id })}
+              >
+                <Icon aria-hidden="true" />
+                <span className="row-title">{entry.title}</span>
+                {entry.missing && <span className="row-note">File missing</span>}
+                {isLive && <span className="tag tag-live">Live</span>}
+                {isReady && <span className="tag tag-ready">Ready</span>}
+              </button>
+              {editing && (
+                <>
+                  <button
+                    className="row-tool"
+                    aria-label={`Move ${entry.title} up`}
+                    disabled={i === 0}
+                    onClick={() => send({ type: "moveEntry", entryId: entry.id, by: -1 })}
+                  >
+                    <FiChevronUp aria-hidden="true" />
+                  </button>
+                  <button
+                    className="row-tool"
+                    aria-label={`Move ${entry.title} down`}
+                    disabled={i === last}
+                    onClick={() => send({ type: "moveEntry", entryId: entry.id, by: 1 })}
+                  >
+                    <FiChevronDown aria-hidden="true" />
+                  </button>
+                  <button
+                    className="row-tool"
+                    aria-label={`Remove ${entry.title}`}
+                    onClick={() => send({ type: "removeEntry", entryId: entry.id })}
+                  >
+                    <FiX aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+/** Shows a tick for a moment, which also stops a double tap adding it twice. */
+function AddButton({ target, title }: { target: RemoteTarget; title: string }) {
+  const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(false), 2000);
+    return () => clearTimeout(timer);
+  }, [added]);
+
+  return (
+    <button
+      className={added ? "row-tool is-added" : "row-tool"}
+      aria-label={added ? `${title} added to the schedule` : `Add ${title} to the schedule`}
+      onClick={() => {
+        if (added) return;
+        send({ type: "addToSchedule", target });
+        setAdded(true);
+      }}
+    >
+      {added ? <FiCheck aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+    </button>
   );
 }
 
@@ -304,7 +373,8 @@ function FindTab() {
       />
       {!text && (
         <p className="remote-empty">
-          Tap a result to get it ready. It shows on the projector when you press Go Live.
+          Tap a result to get it ready, then press Go Live to show it. Press + to add it to the
+          service schedule instead.
         </p>
       )}
       {text && answered && results.length === 0 && (
@@ -314,7 +384,7 @@ function FindTab() {
         {results.map((result) => {
           const Icon = TYPE_ICONS[result.target.type];
           return (
-            <li key={JSON.stringify(result.target)}>
+            <li key={JSON.stringify(result.target)} className="row-line">
               <button
                 className="row"
                 onClick={() => {
@@ -329,6 +399,7 @@ function FindTab() {
                   <span className="row-detail">{result.detail}</span>
                 </span>
               </button>
+              <AddButton target={result.target} title={result.title} />
             </li>
           );
         })}

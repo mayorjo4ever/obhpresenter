@@ -62,6 +62,9 @@ export type RemoteCommand =
   | { type: "endLive" }
   | { type: "previewEntry"; entryId: string }
   | { type: "load"; target: RemoteTarget }
+  | { type: "addToSchedule"; target: RemoteTarget }
+  | { type: "moveEntry"; entryId: string; by: 1 | -1 }
+  | { type: "removeEntry"; entryId: string }
   | { type: "search"; query: string };
 
 export interface RemoteSearchReply {

@@ -1,8 +1,8 @@
 import { getChapterVerses, getVerses, searchVerses } from "../data/bibleAdapter";
 import { parseReference } from "../data/bibleReference";
 import { filterHymns } from "../data/hymnSearch";
-import { bibleTitle, buildBibleItem, PresentationCursor, sourceTitle } from "../engine/presentationEngine";
-import { Hymn } from "../shared/types";
+import { bibleTitle, buildItem, PresentationCursor, sourceTitle } from "../engine/presentationEngine";
+import { ContentSource, Hymn } from "../shared/types";
 import {
   RemoteCommand,
   RemoteItem,
@@ -99,16 +99,14 @@ async function search(songs: Hymn[], query: string): Promise<RemoteSearchResult[
   ];
 }
 
-async function load(songs: Hymn[], target: RemoteTarget): Promise<void> {
+async function findSource(songs: Hymn[], target: RemoteTarget): Promise<ContentSource | null> {
   if (target.type === "hymn") {
     const hymn = songs.find((h) => String(h.id) === target.id);
-    if (hymn) usePresentationStore.getState().loadHymn(hymn);
-    return;
+    return hymn ? { type: "hymn", hymn } : null;
   }
-  const verses = await getVerses(target.reference);
-  if (verses.length === 0) return;
-  const { displayMode, splitLongVerses, loadItem } = usePresentationStore.getState();
-  loadItem(buildBibleItem(target.reference, verses, displayMode, splitLongVerses));
+  const { reference } = target;
+  const verses = await getVerses(reference);
+  return verses.length > 0 ? { type: "bible", reference, verses } : null;
 }
 
 async function run(songs: Hymn[], phoneId: string, command: RemoteCommand): Promise<void> {
@@ -135,8 +133,24 @@ async function run(songs: Hymn[], phoneId: string, command: RemoteCommand): Prom
       return stopLive();
     case "previewEntry":
       return useScheduleStore.getState().preview(command.entryId);
-    case "load":
-      return load(songs, command.target);
+    case "load": {
+      const source = await findSource(songs, command.target);
+      if (!source) return;
+      const { displayMode, splitLongVerses, loadItem } = usePresentationStore.getState();
+      return loadItem(buildItem(source, displayMode, splitLongVerses));
+    }
+    case "addToSchedule": {
+      const source = await findSource(songs, command.target);
+      if (source) useScheduleStore.getState().add(source);
+      return;
+    }
+    case "moveEntry": {
+      const { entries, move } = useScheduleStore.getState();
+      const index = entries.findIndex((e) => e.id === command.entryId);
+      return move(command.entryId, index + (command.by === 1 ? 1 : -1));
+    }
+    case "removeEntry":
+      return useScheduleStore.getState().remove(command.entryId);
     case "search": {
       const results = await search(songs, command.query.trim());
       window.obh?.replyToRemote(phoneId, { query: command.query, results });
