@@ -75,6 +75,12 @@ protocol.registerSchemesAsPrivileged([
 // first-party kiosk-style app like this one.
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
+// On Windows, Chromium stops painting a window that another window covers.
+// The projector is often covered on the operator's screen while a video
+// switcher captures it, so it has to keep painting: see also
+// backgroundThrottling on the windows below.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
 declare const PROJECTOR_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
@@ -165,6 +171,8 @@ function createControlWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      // Phone remote commands are carried out here, often while covered.
+      backgroundThrottling: false,
     },
   });
 
@@ -220,6 +228,8 @@ function createProjectorWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      // Show each new slide at once, even while covered or minimised.
+      backgroundThrottling: false,
     },
   });
 
