@@ -14,7 +14,9 @@ import path from "node:path";
  * with SentencePiece). It has to be made again if the model changes.
  */
 const MODEL = "sherpa-onnx-zipformer-gigaspeech-2023-12-12";
-const URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${MODEL}.tar.bz2`;
+// Our own copy of these four files, because the sherpa-onnx project replaced
+// its download in December 2026 and the new file no longer matched.
+const URL = `https://github.com/mayorjo4ever/obhpresenter/releases/download/speech-model-1/${MODEL}.tar.gz`;
 
 const SHA256: Record<string, string> = {
   "encoder-epoch-30-avg-1.int8.onnx":
@@ -43,14 +45,14 @@ export async function fetchSpeechModel(targetDir: string): Promise<void> {
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "speech-model-"));
   try {
-    fs.writeFileSync(path.join(temp, "model.tar.bz2"), Buffer.from(await response.arrayBuffer()));
-    // Windows' own tar: another one earlier in the PATH may not read .bz2.
+    fs.writeFileSync(path.join(temp, "model.tar.gz"), Buffer.from(await response.arrayBuffer()));
+    // Windows' own tar: another one earlier in the PATH may misread C:\\ paths.
     const tar =
       process.platform === "win32"
         ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
         : "tar";
     const members = Object.keys(SHA256).map((name) => `${MODEL}/${name}`);
-    execFileSync(tar, ["-xjf", "model.tar.bz2", ...members], { cwd: temp });
+    execFileSync(tar, ["-xzf", "model.tar.gz", ...members], { cwd: temp });
 
     const extracted = path.join(temp, MODEL);
     if (!isIntact(extracted)) throw new Error("The downloaded speech model is damaged.");
