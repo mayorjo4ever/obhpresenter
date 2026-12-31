@@ -175,14 +175,14 @@ export default function AudioEditorModal({ onClose }: Props) {
               onClick={() => void pickFiles()}
             >
               <FiPlus aria-hidden="true" />
-              Add recordings
+              Add audio files
             </button>
           </div>
         </div>
 
         {empty ? (
           <p className="audio-empty">
-            Add a recording to cut it. Add two or more to join them into one.
+            Add audio files from this computer. You can choose several at once, then cut them or join them into one.
           </p>
         ) : (
           <>
