@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           gh api "repos/$GH_REPO/actions/artifacts/18089453638/zip" > artifact.zip
           unzip -q artifact.zip -d artifact
-          unzip -q "$(find artifact -name '*.zip' | head -1)" -d app
+          unzip -q "$(find artifact -name '*.zip' | head -1)" -d app || [ $? -eq 1 ] # 1 = only a warning
           mkdir "$MODEL"
           cp "$(find app -type d -name speech-model)"/* "$MODEL"/
           cd "$MODEL"

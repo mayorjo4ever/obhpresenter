@@ -46,7 +46,7 @@ export async function fetchSpeechModel(targetDir: string): Promise<void> {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "speech-model-"));
   try {
     fs.writeFileSync(path.join(temp, "model.tar.gz"), Buffer.from(await response.arrayBuffer()));
-    // Windows' own tar: another one earlier in the PATH may misread C:\\ paths.
+    // Windows' own tar: another one earlier in the PATH may be a different kind.
     const tar =
       process.platform === "win32"
         ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
