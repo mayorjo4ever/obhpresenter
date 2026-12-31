@@ -226,7 +226,7 @@ export function registerAudioEditor(getWindow: () => BrowserWindow | null): void
 
   ipcMain.handle(IPC.AUDIO_PICK, () =>
     pickFiles({
-      title: "Add recordings",
+      title: "Add audio files",
       defaultPath: app.getPath("music"),
       properties: ["openFile", "multiSelections"],
       filters: [{ name: "Audio", extensions: AUDIO_EXTENSIONS }],
