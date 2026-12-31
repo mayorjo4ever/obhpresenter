@@ -6,6 +6,7 @@ import type { VoiceResult } from "../speech/recognizer";
  * and projector renderer. No Electron or React imports allowed here.
  */
 
+import type { AudioPart, AudioSource, AudioTags, OpenedAudio } from "./audio";
 import type { RemoteCommand, RemoteSearchReply, RemoteState, RemoteStatus } from "./remote";
 
 // ---------- Content (source data) ----------
@@ -243,6 +244,14 @@ export const IPC = {
   RECORDING_UNSAVED: "recording:unsaved",
   RECORDING_SAVE: "recording:save",
   RECORDING_DISCARD: "recording:discard",
+  AUDIO_PICK: "audio:pick",
+  AUDIO_PICK_PHOTO: "audio:pick-photo",
+  AUDIO_OPEN: "audio:open",
+  AUDIO_READ: "audio:read",
+  AUDIO_CONVERTED_APPEND: "audio:converted-append",
+  AUDIO_CONVERTED_FINISH: "audio:converted-finish",
+  AUDIO_CLOSE: "audio:close",
+  AUDIO_SAVE: "audio:save",
   VOICE_PREPARE: "voice:prepare",
   VOICE_RECOGNIZE: "voice:recognize",
   REMOTE_START: "remote:start",
@@ -400,6 +409,19 @@ export interface ObhBridge {
   /** Asks where to save the finished draft, then moves it there */
   saveRecording: () => Promise<{ saved: boolean; filePath: string | null }>;
   discardRecording: () => Promise<void>;
+
+  /** Audio editor. Files stay on disk and are never changed until saved;
+   * see shared/audio.ts for how sound is addressed. */
+  pickAudioFiles: () => Promise<string[]>;
+  pickPhoto: () => Promise<Uint8Array | null>;
+  openAudio: (filePath: string) => Promise<OpenedAudio>;
+  /** The MP3 data of frames `from` up to, but not including, `to` */
+  readAudio: (sourceId: string, from: number, to: number) => Promise<Uint8Array>;
+  appendConvertedAudio: (id: string, mp3: Uint8Array) => Promise<void>;
+  finishConvertedAudio: (id: string, name: string) => Promise<AudioSource>;
+  closeAudio: () => Promise<void>;
+  /** Asks where to save. Resolves to null if cancelled. */
+  saveAudio: (parts: AudioPart[], tags: AudioTags) => Promise<string | null>;
   prepareVoice: () => Promise<void>;
   recognizeVoice: (
     samples: Float32Array,

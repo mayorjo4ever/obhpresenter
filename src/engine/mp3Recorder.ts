@@ -24,7 +24,7 @@ export interface Mp3Recorder {
   stop: () => Uint8Array;
 }
 
-function toPcm16(samples: Float32Array): Int16Array {
+export function toPcm16(samples: Float32Array): Int16Array {
   const pcm = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));

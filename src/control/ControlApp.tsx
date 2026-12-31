@@ -8,11 +8,13 @@ import {
   FiMenu,
   FiMonitor,
   FiMoon,
+  FiScissors,
   FiSmartphone,
   FiSun,
   FiType,
 } from "react-icons/fi";
 import { Hymn } from "../shared/types";
+import { useAudioEditorStore } from "../store/audioEditorStore";
 import { usePresentationStore } from "../store/presentationStore";
 import { useRecorderStore } from "../store/recorderStore";
 import { takeLive, useScheduleStore } from "../store/scheduleStore";
@@ -31,6 +33,7 @@ import NotesPanel from "./components/NotesPanel";
 import HistoryModal from "./components/HistoryModal";
 import BackgroundModal from "./components/BackgroundModal";
 import FontModal from "./components/FontModal";
+import AudioEditorModal from "./components/AudioEditorModal";
 import AboutModal from "./components/AboutModal";
 import DisplayModal from "./components/DisplayModal";
 import RecorderButton from "./components/RecorderButton";
@@ -59,6 +62,7 @@ export default function ControlApp() {
   const [showDisplays, setShowDisplays] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showRecorder, setShowRecorder] = useState(false);
+  const [showAudioEditor, setShowAudioEditor] = useState(false);
   const [showRemote, setShowRemote] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>("hymns");
   const loadHymn = usePresentationStore((s) => s.loadHymn);
@@ -131,6 +135,12 @@ export default function ControlApp() {
   async function handleOpenProjector() {
     await window.obh?.openProjector();
     setProjectorOpen(true);
+  }
+
+  function handleEditRecording(filePath: string) {
+    setShowRecorder(false);
+    setShowAudioEditor(true);
+    void useAudioEditorStore.getState().addFiles([filePath]);
   }
 
   async function handleSaveSong(song: Hymn) {
@@ -222,6 +232,11 @@ export default function ControlApp() {
             label="Menu"
             icon={<FiMenu aria-hidden="true" />}
             items={[
+              {
+                label: "Audio editor",
+                icon: <FiScissors aria-hidden="true" />,
+                onSelect: () => setShowAudioEditor(true),
+              },
               {
                 label: "Phone remote",
                 icon: <FiSmartphone aria-hidden="true" />,
@@ -333,7 +348,11 @@ export default function ControlApp() {
 
       {showDisplays && <DisplayModal onClose={() => setShowDisplays(false)} />}
 
-      {showRecorder && <RecorderModal onClose={() => setShowRecorder(false)} />}
+      {showRecorder && (
+        <RecorderModal onClose={() => setShowRecorder(false)} onEdit={handleEditRecording} />
+      )}
+
+      {showAudioEditor && <AudioEditorModal onClose={() => setShowAudioEditor(false)} />}
 
       {showRemote && <RemoteModal onClose={() => setShowRemote(false)} />}
 
