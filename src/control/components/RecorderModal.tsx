@@ -3,6 +3,7 @@ import { formatDuration, useRecorderStore } from "../../store/recorderStore";
 
 interface Props {
   onClose: () => void;
+  onEdit: (filePath: string) => void;
 }
 
 const STATUS_TEXT = {
@@ -13,7 +14,7 @@ const STATUS_TEXT = {
   stopped: "Stopped, not saved yet",
 } as const;
 
-export default function RecorderModal({ onClose }: Props) {
+export default function RecorderModal({ onClose, onEdit }: Props) {
   const {
     status,
     seconds,
@@ -107,7 +108,14 @@ export default function RecorderModal({ onClose }: Props) {
         </div>
 
         {error && <p className="modal-error">{error}</p>}
-        {savedPath && <p className="modal-hint recorder-saved">Saved to {savedPath}</p>}
+        {savedPath && (
+          <>
+            <p className="modal-hint recorder-saved">Saved to {savedPath}</p>
+            <button className="btn" onClick={() => onEdit(savedPath)}>
+              Cut, join or add a photo
+            </button>
+          </>
+        )}
         {active && (
           <p className="modal-hint">
             You can close this window. Recording continues while you present.

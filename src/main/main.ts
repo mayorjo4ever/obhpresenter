@@ -19,6 +19,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import QRCode from "qrcode";
 import started from "electron-squirrel-startup";
 import type { VoiceVocabulary } from "../speech/commandGraph";
+import { registerAudioEditor } from "./audioEditor";
 import { getLanAddresses } from "./lan";
 import { newRemoteCode, RemoteHub } from "./remote";
 import { prepareSpeech, recognizeSpeech } from "./speech";
@@ -661,6 +662,8 @@ ipcMain.handle(IPC.RECORDING_DISCARD, () => {
   closeRecordingDraft();
   fs.rmSync(recordingDraftPath(), { force: true });
 });
+
+registerAudioEditor(() => controlWindow);
 
 // ---------- Voice commands ----------
 

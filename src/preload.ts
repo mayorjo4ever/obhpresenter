@@ -155,6 +155,15 @@ const bridge: ObhBridge = {
     ipcRenderer.send(IPC.REMOTE_REPLY, phoneId, reply),
 
   discardRecording: (): Promise<void> => ipcRenderer.invoke(IPC.RECORDING_DISCARD),
+
+  pickAudioFiles: () => ipcRenderer.invoke(IPC.AUDIO_PICK),
+  pickPhoto: () => ipcRenderer.invoke(IPC.AUDIO_PICK_PHOTO),
+  openAudio: (filePath) => ipcRenderer.invoke(IPC.AUDIO_OPEN, filePath),
+  readAudio: (sourceId, from, to) => ipcRenderer.invoke(IPC.AUDIO_READ, sourceId, from, to),
+  appendConvertedAudio: (id, mp3) => ipcRenderer.invoke(IPC.AUDIO_CONVERTED_APPEND, id, mp3),
+  finishConvertedAudio: (id, name) => ipcRenderer.invoke(IPC.AUDIO_CONVERTED_FINISH, id, name),
+  closeAudio: () => ipcRenderer.invoke(IPC.AUDIO_CLOSE),
+  saveAudio: (parts, tags) => ipcRenderer.invoke(IPC.AUDIO_SAVE, parts, tags),
 };
 
 contextBridge.exposeInMainWorld("obh", bridge);
